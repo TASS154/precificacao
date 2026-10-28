@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { calcularCustoUnitario } from "../domain/cost";
 import { formatBRL, parseNumero } from "../domain/money";
 import type { ItemCusto, ModoCusto, Produto } from "../domain/types";
+import { Abas, Cantos, type Aba } from "./Abas";
 import { Campo, CampoNumero, Opcao } from "./Campo";
 
 export interface RascunhoCusto {
@@ -28,6 +29,38 @@ export function rascunhoVazio(): RascunhoCusto {
   };
 }
 
+export function previaDoRascunho(rascunho: RascunhoCusto) {
+  return calcularCustoUnitario({
+    modo: rascunho.modo,
+    materiais: rascunho.materiais,
+    aquisicao: parseNumero(rascunho.aquisicao) ?? 0,
+    outros: rascunho.outros,
+    perda: parseNumero(rascunho.perda) ?? 0,
+    embalagem: parseNumero(rascunho.embalagem) ?? 0,
+  });
+}
+
+export function produtoDoRascunho(rascunho: RascunhoCusto): { ok: true; produto: Produto } | { ok: false; motivo: string } {
+  if (!rascunho.nome.trim()) return { ok: false, motivo: "Dê um nome ao produto para salvar e buscar depois." };
+  const previa = previaDoRascunho(rascunho);
+  if (!previa.ok) return { ok: false, motivo: previa.motivo ?? "Não foi possível calcular o custo." };
+  return {
+    ok: true,
+    produto: {
+      id: rascunho.id ?? crypto.randomUUID(),
+      nome: rascunho.nome.trim(),
+      modo: rascunho.modo,
+      materiais: rascunho.materiais.filter((item) => item.descricao.trim() || item.valor > 0),
+      aquisicao: parseNumero(rascunho.aquisicao) ?? 0,
+      outros: rascunho.outros.filter((item) => item.descricao.trim() || item.valor > 0),
+      perda: parseNumero(rascunho.perda) ?? 0,
+      embalagem: parseNumero(rascunho.embalagem) ?? 0,
+      custoUnitario: previa.unitario,
+      atualizadoEm: new Date().toISOString(),
+    },
+  };
+}
+
 export function rascunhoDoProduto(produto: Produto): RascunhoCusto {
   return {
     id: produto.id,
@@ -46,58 +79,40 @@ export function Custo({
   onChange,
   onSalvar,
   onUsar,
+  onAba,
+  onEscolher,
+  onGuardar,
 }: {
   rascunho: RascunhoCusto;
   onChange: (rascunho: RascunhoCusto) => void;
   onSalvar: (produto: Produto) => void;
   onUsar: (produto: Produto) => void;
+  onAba: (aba: Aba) => void;
+  onEscolher: () => void;
+  onGuardar: () => void;
 }) {
   const [aviso, setAviso] = useState("");
-  const perda = parseNumero(rascunho.perda) ?? 0;
-  const aquisicao = parseNumero(rascunho.aquisicao) ?? 0;
-  const embalagem = parseNumero(rascunho.embalagem) ?? 0;
-  const previa = useMemo(
-    () =>
-      calcularCustoUnitario({
-        modo: rascunho.modo,
-        materiais: rascunho.materiais,
-        aquisicao,
-        outros: rascunho.outros,
-        perda,
-        embalagem,
-      }),
-    [rascunho.modo, rascunho.materiais, rascunho.outros, aquisicao, perda, embalagem],
-  );
+  const previa = useMemo(() => previaDoRascunho(rascunho), [rascunho]);
 
   function montar(): Produto | null {
-    if (!rascunho.nome.trim()) {
-      setAviso("Dê um nome ao produto para salvar e buscar depois.");
-      return null;
-    }
-    if (!previa.ok) {
-      setAviso(previa.motivo ?? "Não foi possível calcular o custo.");
+    const resultado = produtoDoRascunho(rascunho);
+    if (!resultado.ok) {
+      setAviso(resultado.motivo);
       return null;
     }
     setAviso("");
-    return {
-      id: rascunho.id ?? crypto.randomUUID(),
-      nome: rascunho.nome.trim(),
-      modo: rascunho.modo,
-      materiais: rascunho.materiais.filter((item) => item.descricao.trim() || item.valor > 0),
-      aquisicao,
-      outros: rascunho.outros.filter((item) => item.descricao.trim() || item.valor > 0),
-      perda,
-      embalagem,
-      custoUnitario: previa.unitario,
-      atualizadoEm: new Date().toISOString(),
-    };
+    return resultado.produto;
   }
 
   return (
     <div className="coluna">
-      <section>
-        <h2>Custo do produto</h2>
+      <section className="cabeca">
+        <div className="cabeca-linha">
+          <h2>Custo do produto</h2>
+          <Cantos onEscolher={onEscolher} onGuardar={onGuardar} />
+        </div>
         <p className="intro">O preenchimento é por unidade. A perda ajusta os custos antes da embalagem.</p>
+        <Abas aba="custo" onChange={onAba} />
         <Campo label="Nome do produto" value={rascunho.nome} onChange={(nome) => onChange({ ...rascunho, nome })} inputMode="text" />
         <div className="opcoes" role="group" aria-label="Composição do custo">
           <Opcao ativo={rascunho.modo === "fabricacao"} onClick={() => onChange({ ...rascunho, modo: "fabricacao" })}>

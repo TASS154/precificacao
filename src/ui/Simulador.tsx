@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { FONTES } from "../domain/defaults";
 import { calcularPrecoIdeal, cotar } from "../domain/engine";
 import { MARKETPLACES } from "../domain/types";
-import { formatBRL } from "../domain/money";
-import type { Cotacao, Despesa, Formulario, Meta, Preferencias, Produto, ResultadoIdeal } from "../domain/types";
+import type { Cotacao, Despesa, Formulario, Meta, Preferencias, ResultadoIdeal } from "../domain/types";
+import { Abas, Cantos, type Aba } from "./Abas";
 import { Campo, CampoNumero, Check, Opcao } from "./Campo";
 import { ListaMotivos, ResultadoIdealPainel, ResultadoLucroPainel } from "./Resultado";
 import { sincronizarMetas, resolver } from "./resolve";
@@ -25,24 +25,28 @@ export function Simulador({
   modo,
   formulario,
   onChange,
-  produtos,
   preferencias,
   versao,
   onSalvarSimulacao,
   onGuardarPadrao,
   onGuardarImposto,
   onAplicarAtuais,
+  onAba,
+  onEscolher,
+  onGuardar,
 }: {
   modo: "ideal" | "lucro";
   formulario: Formulario;
   onChange: (updater: (form: Formulario) => Formulario) => void;
-  produtos: Produto[];
   preferencias: Preferencias;
   versao: number;
   onSalvarSimulacao: (nome: string, calculadora: "ideal" | "lucro", resumo: Cotacao) => void;
   onGuardarPadrao: () => void;
   onGuardarImposto: (nome: string) => void;
   onAplicarAtuais: () => void;
+  onAba: (aba: Aba) => void;
+  onEscolher: () => void;
+  onGuardar: () => void;
 }) {
   const [painel, setPainel] = useState<Painel>({ tipo: "vazio" });
   const [nomeSimulacao, setNomeSimulacao] = useState(formulario.nomeProduto);
@@ -52,6 +56,10 @@ export function Simulador({
   const formularioRef = useRef(formulario);
   const modoAnterior = useRef(modo);
   formularioRef.current = formulario;
+
+  useEffect(() => {
+    setNomeSimulacao((nome) => nome || formulario.nomeProduto);
+  }, [formulario.nomeProduto]);
 
   useEffect(() => {
     if (modoAnterior.current === modo) return;
@@ -121,27 +129,17 @@ export function Simulador({
   return (
     <div className="simulador">
       <div className="formulario">
-        <section>
-          <h2>{modo === "ideal" ? "Preço ideal" : "Lucro da venda"}</h2>
+        <section className="cabeca">
+          <div className="cabeca-linha">
+            <h2>{modo === "ideal" ? "Preço ideal" : "Lucro da venda"}</h2>
+            <Cantos onEscolher={onEscolher} onGuardar={onGuardar} />
+          </div>
           <p className="intro">
             {modo === "ideal"
               ? "Informe o custo e a meta. O aplicativo devolve o preço necessário neste marketplace."
               : "Informe o preço do anúncio e veja o que sobra depois das taxas."}
           </p>
-          <div className="chips" role="radiogroup" aria-label="Marketplace">
-            {MARKETPLACES.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className={formulario.marketplace === item.id ? "chip ativo" : "chip"}
-                aria-checked={formulario.marketplace === item.id}
-                role="radio"
-                onClick={() => patch({ marketplace: item.id })}
-              >
-                {item.nome}
-              </button>
-            ))}
-          </div>
+          <Abas aba={modo} onChange={onAba} />
         </section>
 
         {modo === "lucro" ? (
@@ -156,34 +154,20 @@ export function Simulador({
 
         <section className="bloco">
           <h3>Produto</h3>
-          <label className="campo">
-            <span className="rotulo">Carregar produto salvo</span>
-            <select
-              value={formulario.produtoId ?? ""}
-              onChange={(evento) => {
-                const produto = produtos.find((item) => item.id === evento.target.value);
-                if (!produto) {
-                  patch({ produtoId: null, custoOrigem: null });
-                  return;
-                }
-                onChange((atual) => ({
-                  ...atual,
-                  produtoId: produto.id,
-                  nomeProduto: produto.nome,
-                  custoOrigem: produto.custoUnitario,
-                  custoUnitario: produto.custoUnitario.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-                }));
-                setNomeSimulacao((nome) => nome || produto.nome);
-              }}
-            >
-              <option value="">Escolher</option>
-              {produtos.map((produto) => (
-                <option key={produto.id} value={produto.id}>
-                  {produto.nome} · {formatBRL(produto.custoUnitario)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="chips" role="radiogroup" aria-label="Marketplace">
+            {MARKETPLACES.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={formulario.marketplace === item.id ? "chip ativo" : "chip"}
+                aria-checked={formulario.marketplace === item.id}
+                role="radio"
+                onClick={() => patch({ marketplace: item.id })}
+              >
+                {item.nome}
+              </button>
+            ))}
+          </div>
           <div className="dupla">
             <Campo label="Custo unitário" value={formulario.custoUnitario} onChange={(custoUnitario) => patch({ custoUnitario })} hint="Uma unidade, já com a embalagem dela." />
             <Campo label="Quantidade do kit" value={formulario.quantidade} onChange={(quantidade) => patch({ quantidade })} inputMode="numeric" hint="Peças internas. A tarifa continua sendo de um item." />

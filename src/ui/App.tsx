@@ -1,19 +1,12 @@
 import { useEffect, useState } from "react";
 import type { BancoLocal, Cotacao, Formulario, Produto, SimulacaoSalva } from "../domain/types";
+import { parseNumero } from "../domain/money";
 import { carregarBanco, formularioCompleto, persistirBanco } from "../storage";
-import { Custo, rascunhoDoProduto, rascunhoVazio, type RascunhoCusto } from "./Custo";
-import { Salvos } from "./Salvos";
+import type { Aba } from "./Abas";
+import { Custo, previaDoRascunho, produtoDoRascunho, rascunhoDoProduto, rascunhoVazio, type RascunhoCusto } from "./Custo";
+import { Galeria, GuardarProduto } from "./Galeria";
 import { Simulador } from "./Simulador";
 import { textoNumero } from "./resolve";
-
-type Aba = "ideal" | "lucro" | "custo" | "salvos";
-
-const ABAS: { id: Aba; nome: string }[] = [
-  { id: "ideal", nome: "Preço" },
-  { id: "lucro", nome: "Lucro" },
-  { id: "custo", nome: "Custo" },
-  { id: "salvos", nome: "Salvos" },
-];
 
 export function App() {
   const [aba, setAba] = useState<Aba>("ideal");
@@ -21,6 +14,9 @@ export function App() {
   const [rascunho, setRascunho] = useState<RascunhoCusto>(() => rascunhoVazio());
   const [versao, setVersao] = useState(0);
   const [avisoSalvo, setAvisoSalvo] = useState("");
+  const [galeriaAberta, setGaleriaAberta] = useState(false);
+  const [guardarAberto, setGuardarAberto] = useState(false);
+  const [guardarInicial, setGuardarInicial] = useState({ nome: "", custo: "", impostoNome: "", impostoAliquota: "" });
 
   useEffect(() => {
     persistirBanco(banco);
@@ -37,17 +33,93 @@ export function App() {
       nomeProduto: produto.nome,
       custoOrigem: produto.custoUnitario,
       custoUnitario: textoNumero(produto.custoUnitario),
+      ...(typeof produto.impostoAliquota === "number"
+        ? {
+            impostoNome: produto.impostoNome ?? "",
+            impostoAliquota: String(produto.impostoAliquota).replace(".", ","),
+          }
+        : {}),
     }));
-    setAba("ideal");
+    setRascunho(rascunhoDoProduto(produto));
   }
 
   function salvarProduto(produto: Produto) {
-    setBanco((atual) => ({
-      ...atual,
-      produtos: atual.produtos.some((item) => item.id === produto.id)
-        ? atual.produtos.map((item) => (item.id === produto.id ? produto : item))
-        : [produto, ...atual.produtos],
-    }));
+    setBanco((atual) => {
+      const aliquota = parseNumero(atual.formulario.impostoAliquota);
+      const completo: Produto = {
+        ...produto,
+        impostoNome: produto.impostoNome ?? atual.formulario.impostoNome,
+        impostoAliquota: produto.impostoAliquota ?? (aliquota == null ? undefined : aliquota),
+      };
+      return {
+        ...atual,
+        produtos: atual.produtos.some((item) => item.id === completo.id)
+          ? atual.produtos.map((item) => (item.id === completo.id ? completo : item))
+          : [completo, ...atual.produtos],
+      };
+    });
+  }
+
+  function produtoSimples(id: string, nome: string, custo: number, impostoNome: string, impostoAliquota: number): Produto {
+    return {
+      id,
+      nome,
+      modo: "revenda",
+      materiais: [],
+      aquisicao: custo,
+      outros: [],
+      perda: 0,
+      embalagem: 0,
+      custoUnitario: custo,
+      impostoNome,
+      impostoAliquota,
+      atualizadoEm: new Date().toISOString(),
+    };
+  }
+
+  function abrirGuardar() {
+    const previa = previaDoRascunho(rascunho);
+    setGuardarInicial(
+      aba === "custo"
+        ? {
+            nome: rascunho.nome,
+            custo: previa.ok ? textoNumero(previa.unitario) : "",
+            impostoNome: banco.formulario.impostoNome,
+            impostoAliquota: banco.formulario.impostoAliquota,
+          }
+        : {
+            nome: banco.formulario.nomeProduto,
+            custo: banco.formulario.custoUnitario,
+            impostoNome: banco.formulario.impostoNome,
+            impostoAliquota: banco.formulario.impostoAliquota,
+          },
+    );
+    setGuardarAberto(true);
+  }
+
+  function guardar(dados: { nome: string; custo: number; impostoNome: string; impostoAliquota: number }) {
+    const idAtual = aba === "custo" ? rascunho.id : banco.formulario.produtoId;
+    const existente = banco.produtos.find((item) => item.id === idAtual) ?? null;
+    const rascunhoNomeado = { ...rascunho, nome: dados.nome };
+    const calculado = aba === "custo" ? produtoDoRascunho(rascunhoNomeado) : null;
+    let produto: Produto;
+    if (calculado?.ok && Math.abs(calculado.produto.custoUnitario - dados.custo) < 0.001) {
+      produto = { ...calculado.produto, impostoNome: dados.impostoNome, impostoAliquota: dados.impostoAliquota };
+    } else if (existente && Math.abs(existente.custoUnitario - dados.custo) < 0.001) {
+      produto = {
+        ...existente,
+        nome: dados.nome,
+        impostoNome: dados.impostoNome,
+        impostoAliquota: dados.impostoAliquota,
+        atualizadoEm: new Date().toISOString(),
+      };
+    } else {
+      produto = produtoSimples(existente?.id ?? rascunho.id ?? crypto.randomUUID(), dados.nome, dados.custo, dados.impostoNome, dados.impostoAliquota);
+    }
+    salvarProduto(produto);
+    usarProduto(produto);
+    setGuardarAberto(false);
+    setAvisoSalvo("Produto guardado neste navegador.");
   }
 
   function salvarSimulacao(nome: string, calculadora: "ideal" | "lucro", cotacao: Cotacao) {
@@ -73,23 +145,6 @@ export function App() {
 
   return (
     <div className="app">
-      <header className="topbar">
-        <div className="marca">
-          <span className="selo-madeira" aria-hidden="true" />
-          <div>
-            <p className="wordmark">Precificar</p>
-            <p className="subtitulo">Custos, preços e lucro</p>
-          </div>
-        </div>
-        <nav className="nav-topo" aria-label="Seções">
-          {ABAS.map((item) => (
-            <button key={item.id} type="button" className={aba === item.id ? "nav ativo" : "nav"} aria-current={aba === item.id ? "page" : undefined} onClick={() => setAba(item.id)}>
-              {item.nome}
-            </button>
-          ))}
-        </nav>
-      </header>
-
       <main>
         {aba === "ideal" || aba === "lucro" ? (
           <Simulador
@@ -97,7 +152,6 @@ export function App() {
             modo={aba}
             formulario={banco.formulario}
             onChange={patchForm}
-            produtos={banco.produtos}
             preferencias={banco.preferencias}
             versao={versao}
             onSalvarSimulacao={salvarSimulacao}
@@ -140,6 +194,9 @@ export function App() {
               setVersao((valor) => valor + 1);
               setAvisoSalvo("Taxas atuais aplicadas. O custo e os preços digitados foram mantidos.");
             }}
+            onAba={setAba}
+            onEscolher={() => setGaleriaAberta(true)}
+            onGuardar={abrirGuardar}
           />
         ) : null}
 
@@ -151,53 +208,61 @@ export function App() {
             onUsar={(produto) => {
               salvarProduto(produto);
               usarProduto(produto);
+              setAba("ideal");
             }}
-          />
-        ) : null}
-
-        {aba === "salvos" ? (
-          <Salvos
-            produtos={banco.produtos}
-            simulacoes={banco.simulacoes}
-            onAbrirProduto={(produto) => {
-              setRascunho(rascunhoDoProduto(produto));
-              setAba("custo");
-            }}
-            onUsarProduto={usarProduto}
-            onExcluirProduto={(id) => {
-              setBanco((atual) => ({
-                ...atual,
-                produtos: atual.produtos.filter((item) => item.id !== id),
-                formulario: atual.formulario.produtoId === id ? { ...atual.formulario, produtoId: null, custoOrigem: null } : atual.formulario,
-              }));
-            }}
-            onAbrirSimulacao={(simulacao) => {
-              setBanco((atual) => ({ ...atual, formulario: formularioCompleto(structuredClone(simulacao.formulario)) }));
-              setAba(simulacao.calculadora);
-              setVersao((valor) => valor + 1);
-            }}
-            onDuplicarSimulacao={(simulacao) => {
-              const copia: SimulacaoSalva = {
-                ...structuredClone(simulacao),
-                id: crypto.randomUUID(),
-                nome: `Cópia de ${simulacao.nome}`,
-                criadaEm: new Date().toISOString(),
-              };
-              setBanco((atual) => ({ ...atual, simulacoes: [copia, ...atual.simulacoes] }));
-            }}
-            onExcluirSimulacao={(id) => setBanco((atual) => ({ ...atual, simulacoes: atual.simulacoes.filter((item) => item.id !== id) }))}
+            onAba={setAba}
+            onEscolher={() => setGaleriaAberta(true)}
+            onGuardar={abrirGuardar}
           />
         ) : null}
         {avisoSalvo ? <p className="toast">{avisoSalvo}</p> : null}
       </main>
 
-      <nav className="dock" aria-label="Seções">
-        {ABAS.map((item) => (
-          <button key={item.id} type="button" className={aba === item.id ? "dock-item ativo" : "dock-item"} aria-current={aba === item.id ? "page" : undefined} onClick={() => setAba(item.id)}>
-            {item.nome}
-          </button>
-        ))}
-      </nav>
+      {galeriaAberta ? (
+        <Galeria
+          produtos={banco.produtos}
+          simulacoes={banco.simulacoes}
+          produtoAtualId={banco.formulario.produtoId}
+          onFechar={() => setGaleriaAberta(false)}
+          onUsarProduto={(produto) => {
+            usarProduto(produto);
+            if (aba === "custo") setAba("ideal");
+            setGaleriaAberta(false);
+          }}
+          onEditarProduto={(produto) => {
+            setRascunho(rascunhoDoProduto(produto));
+            setAba("custo");
+            setGaleriaAberta(false);
+          }}
+          onExcluirProduto={(id) => {
+            setBanco((atual) => ({
+              ...atual,
+              produtos: atual.produtos.filter((item) => item.id !== id),
+              formulario: atual.formulario.produtoId === id ? { ...atual.formulario, produtoId: null, custoOrigem: null } : atual.formulario,
+            }));
+          }}
+          onAbrirSimulacao={(simulacao) => {
+            setBanco((atual) => ({ ...atual, formulario: formularioCompleto(structuredClone(simulacao.formulario)) }));
+            setAba(simulacao.calculadora);
+            setVersao((valor) => valor + 1);
+            setGaleriaAberta(false);
+          }}
+          onDuplicarSimulacao={(simulacao) => {
+            const copia: SimulacaoSalva = {
+              ...structuredClone(simulacao),
+              id: crypto.randomUUID(),
+              nome: `Cópia de ${simulacao.nome}`,
+              criadaEm: new Date().toISOString(),
+            };
+            setBanco((atual) => ({ ...atual, simulacoes: [copia, ...atual.simulacoes] }));
+          }}
+          onExcluirSimulacao={(id) => setBanco((atual) => ({ ...atual, simulacoes: atual.simulacoes.filter((item) => item.id !== id) }))}
+        />
+      ) : null}
+
+      {guardarAberto ? (
+        <GuardarProduto inicial={guardarInicial} onFechar={() => setGuardarAberto(false)} onGuardar={guardar} />
+      ) : null}
     </div>
   );
 }

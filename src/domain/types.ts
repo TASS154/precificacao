@@ -164,6 +164,8 @@ export interface Produto {
   perda: number;
   embalagem: number;
   custoUnitario: number;
+  impostoNome?: string;
+  impostoAliquota?: number;
   atualizadoEm: string;
 }
 
