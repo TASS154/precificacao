@@ -1,0 +1,65 @@
+import { formularioPadrao, preferenciasPadrao } from "./domain/defaults";
+import type { BancoLocal, Configs, Formulario, Preferencias } from "./domain/types";
+
+const CHAVE = "precificar.v1";
+
+function configsCompletas(parcial?: Partial<Configs>): Configs {
+  const base = preferenciasPadrao().configs;
+  return {
+    shopee: { ...base.shopee, ...parcial?.shopee },
+    ml: { ...base.ml, ...parcial?.ml },
+    tiktok: { ...base.tiktok, ...parcial?.tiktok },
+    shein: { ...base.shein, ...parcial?.shein },
+    temu: { ...base.temu, ...parcial?.temu },
+    magalu: { ...base.magalu, ...parcial?.magalu },
+  };
+}
+
+export function formularioCompleto(parcial?: Partial<Formulario>): Formulario {
+  const base = formularioPadrao();
+  return {
+    ...base,
+    ...parcial,
+    despesas: parcial?.despesas ?? [],
+    configs: configsCompletas(parcial?.configs),
+  };
+}
+
+function preferenciasCompletas(parcial?: Partial<Preferencias>): Preferencias {
+  const base = preferenciasPadrao();
+  return {
+    ...base,
+    ...parcial,
+    presetsImposto: parcial?.presetsImposto?.length ? parcial.presetsImposto : base.presetsImposto,
+    configs: configsCompletas(parcial?.configs),
+  };
+}
+
+export function bancoInicial(): BancoLocal {
+  return {
+    produtos: [],
+    simulacoes: [],
+    preferencias: preferenciasPadrao(),
+    formulario: formularioPadrao(),
+  };
+}
+
+export function carregarBanco(): BancoLocal {
+  try {
+    const bruto = localStorage.getItem(CHAVE);
+    if (!bruto) return bancoInicial();
+    const dados = JSON.parse(bruto) as Partial<BancoLocal>;
+    return {
+      produtos: Array.isArray(dados.produtos) ? dados.produtos : [],
+      simulacoes: Array.isArray(dados.simulacoes) ? dados.simulacoes : [],
+      preferencias: preferenciasCompletas(dados.preferencias),
+      formulario: formularioCompleto(dados.formulario),
+    };
+  } catch {
+    return bancoInicial();
+  }
+}
+
+export function persistirBanco(banco: BancoLocal) {
+  localStorage.setItem(CHAVE, JSON.stringify(banco));
+}

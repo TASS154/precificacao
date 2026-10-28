@@ -1,0 +1,197 @@
+import { formatBRL, formatPercent } from "../domain/money";
+import type { Cotacao, Meta, ResultadoIdeal } from "../domain/types";
+import { rotuloMeta, statusDoResultado } from "../domain/engine";
+
+export function ResultadoIdealPainel({
+  resultado,
+  meta,
+  nomeSimulacao,
+  onNome,
+  onSalvar,
+}: {
+  resultado: ResultadoIdeal;
+  meta: Meta;
+  nomeSimulacao: string;
+  onNome: (nome: string) => void;
+  onSalvar: () => void;
+}) {
+  if (!resultado.ok || !resultado.cotacao) {
+    return (
+      <section className="resultado" aria-live="polite">
+        <p className="kicker">Não foi possível calcular</p>
+        <ul className="motivos">
+          {resultado.motivos.map((motivo) => (
+            <li key={motivo}>{motivo}</li>
+          ))}
+        </ul>
+        {resultado.precoMinimo?.ok ? <Minimo cotacao={resultado.precoMinimo} /> : null}
+      </section>
+    );
+  }
+
+  const cotacao = resultado.cotacao;
+  return (
+    <section className="resultado" aria-live="polite">
+      <p className="kicker">Preço ideal efetivo</p>
+      <p className="numero">{formatBRL(cotacao.precoEfetivo)}</p>
+      <p className="meta-usada">Meta usada: {rotuloMeta(meta)}</p>
+      {cotacao.precoAnuncio !== cotacao.precoEfetivo ? (
+        <p className="linha-forte">Preço original do anúncio: {formatBRL(cotacao.precoAnuncio)}</p>
+      ) : null}
+      <Resumo cotacao={cotacao} meta={meta} />
+      {resultado.precoMinimo?.ok ? <Minimo cotacao={resultado.precoMinimo} /> : null}
+      <Detalhes cotacao={cotacao} />
+      <Salvar nome={nomeSimulacao} onNome={onNome} onSalvar={onSalvar} />
+    </section>
+  );
+}
+
+export function ResultadoLucroPainel({
+  cotacao,
+  meta,
+  nomeSimulacao,
+  onNome,
+  onSalvar,
+}: {
+  cotacao: Cotacao;
+  meta: Meta | null;
+  nomeSimulacao: string;
+  onNome: (nome: string) => void;
+  onSalvar: () => void;
+}) {
+  if (!cotacao.ok) {
+    return (
+      <section className="resultado" aria-live="polite">
+        <p className="kicker">Não foi possível calcular</p>
+        <ul className="motivos">
+          {cotacao.motivos.map((motivo) => (
+            <li key={motivo}>{motivo}</li>
+          ))}
+        </ul>
+      </section>
+    );
+  }
+  const status = statusDoResultado(cotacao.lucro, meta, cotacao);
+  return (
+    <section className="resultado" aria-live="polite">
+      <p className="kicker">Lucro da venda</p>
+      <p className="numero">{formatBRL(cotacao.lucro)}</p>
+      <p className={`status status-${status.status}`}>{status.texto}</p>
+      {meta ? <p className="meta-usada">Meta informada: {rotuloMeta(meta)}</p> : <p className="meta-usada">Sem meta nesta conta</p>}
+      <Resumo cotacao={cotacao} meta={null} />
+      <Detalhes cotacao={cotacao} />
+      <Salvar nome={nomeSimulacao} onNome={onNome} onSalvar={onSalvar} />
+    </section>
+  );
+}
+
+export function ListaMotivos({ motivos }: { motivos: string[] }) {
+  if (!motivos.length) return null;
+  return (
+    <section className="resultado" aria-live="polite">
+      <p className="kicker">Falta alguma informação</p>
+      <ul className="motivos">
+        {motivos.map((motivo) => (
+          <li key={motivo}>{motivo}</li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Resumo({ cotacao, meta }: { cotacao: Cotacao; meta: Meta | null }) {
+  const status = statusDoResultado(cotacao.lucro, meta, cotacao);
+  return (
+    <>
+      {meta ? <p className={`status status-${status.status}`}>{status.texto}</p> : null}
+      <dl className="grade">
+        <div>
+          <dt>Preço efetivo</dt>
+          <dd>{formatBRL(cotacao.precoEfetivo)}</dd>
+        </div>
+        <div>
+          <dt>Repasse estimado</dt>
+          <dd>{formatBRL(cotacao.repasse)}</dd>
+        </div>
+        <div>
+          <dt>Imposto</dt>
+          <dd>{formatBRL(cotacao.imposto)}</dd>
+        </div>
+        <div>
+          <dt>Custo do produto</dt>
+          <dd>{formatBRL(cotacao.custoKit)}</dd>
+        </div>
+        <div>
+          <dt>Lucro</dt>
+          <dd>{formatBRL(cotacao.lucro)}</dd>
+        </div>
+        <div>
+          <dt>Margem sobre a venda</dt>
+          <dd>{cotacao.margem == null ? "Não calculável" : formatPercent(cotacao.margem)}</dd>
+        </div>
+        <div>
+          <dt>Retorno sobre o custo</dt>
+          <dd>{cotacao.retorno == null ? "Não calculável" : formatPercent(cotacao.retorno)}</dd>
+        </div>
+      </dl>
+      <p className="apoio">O repasse é o que sobra do preço depois das taxas da plataforma. O lucro ainda desconta imposto, produto e despesas pagas por fora.</p>
+    </>
+  );
+}
+
+function Minimo({ cotacao }: { cotacao: Cotacao }) {
+  return (
+    <div className="minimo">
+      <p>Preço mínimo sem prejuízo: {formatBRL(cotacao.precoEfetivo)}</p>
+      {cotacao.precoAnuncio !== cotacao.precoEfetivo ? (
+        <p>Preço original para chegar nesse mínimo: {formatBRL(cotacao.precoAnuncio)}</p>
+      ) : null}
+    </div>
+  );
+}
+
+function Detalhes({ cotacao }: { cotacao: Cotacao }) {
+  return (
+    <>
+      <p className="faixa">{cotacao.faixa}</p>
+      {cotacao.avisoFaixa ? (
+        <p className="aviso-faixa">
+          Limite de {cotacao.avisoFaixa.limite}. Antes: {cotacao.avisoFaixa.taxaAnterior}. Agora: {cotacao.avisoFaixa.taxaNova}. Efeito no lucro:{" "}
+          {formatBRL(cotacao.avisoFaixa.efeitoLucro)}.
+        </p>
+      ) : null}
+      <ul className="deducoes">
+        {cotacao.linhas.map((item) => (
+          <li key={item.id}>
+            <span>
+              {item.rotulo}
+              {item.observacao ? <small>{item.observacao}</small> : null}
+            </span>
+            <strong>{formatBRL(item.valor)}</strong>
+          </li>
+        ))}
+      </ul>
+      {cotacao.avisos.length ? (
+        <ul className="avisos">
+          {cotacao.avisos.map((aviso) => (
+            <li key={aviso}>{aviso}</li>
+          ))}
+        </ul>
+      ) : null}
+    </>
+  );
+}
+
+function Salvar({ nome, onNome, onSalvar }: { nome: string; onNome: (nome: string) => void; onSalvar: () => void }) {
+  return (
+    <div className="salvar">
+      <label className="campo">
+        <span className="rotulo">Nome da simulação</span>
+        <input value={nome} onChange={(evento) => onNome(evento.target.value)} placeholder="Caderno A5 — Shopee" />
+      </label>
+      <button type="button" className="secundario" onClick={onSalvar} disabled={!nome.trim()}>
+        Salvar simulação
+      </button>
+    </div>
+  );
+}
