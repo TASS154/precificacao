@@ -3,7 +3,7 @@ import { FONTES } from "../domain/defaults";
 import { calcularPrecoIdeal, cotar } from "../domain/engine";
 import { MARKETPLACES } from "../domain/types";
 import type { Cotacao, Despesa, Formulario, Meta, Preferencias, ResultadoIdeal } from "../domain/types";
-import { Abas, Cantos, type Aba } from "./Abas";
+import { Abas, type Aba } from "./Abas";
 import { Campo, CampoNumero, Check, Opcao } from "./Campo";
 import { ListaMotivos, ResultadoIdealPainel, ResultadoLucroPainel } from "./Resultado";
 import { sincronizarMetas, resolver } from "./resolve";
@@ -28,12 +28,8 @@ export function Simulador({
   preferencias,
   versao,
   onSalvarSimulacao,
-  onGuardarPadrao,
-  onGuardarImposto,
-  onAplicarAtuais,
   onAba,
   onEscolher,
-  onGuardar,
 }: {
   modo: "ideal" | "lucro";
   formulario: Formulario;
@@ -41,17 +37,13 @@ export function Simulador({
   preferencias: Preferencias;
   versao: number;
   onSalvarSimulacao: (nome: string, calculadora: "ideal" | "lucro", resumo: Cotacao) => void;
-  onGuardarPadrao: () => void;
-  onGuardarImposto: (nome: string) => void;
-  onAplicarAtuais: () => void;
   onAba: (aba: Aba) => void;
   onEscolher: () => void;
-  onGuardar: () => void;
 }) {
   const [painel, setPainel] = useState<Painel>({ tipo: "vazio" });
   const [nomeSimulacao, setNomeSimulacao] = useState(formulario.nomeProduto);
   const [baseCalculada, setBaseCalculada] = useState("");
-  const [presetNome, setPresetNome] = useState("");
+  const [avancados, setAvancados] = useState(formulario.referencia !== "lucro");
   const ancora = useRef<HTMLDivElement>(null);
   const formularioRef = useRef(formulario);
   const modoAnterior = useRef(modo);
@@ -130,10 +122,7 @@ export function Simulador({
     <div className="simulador">
       <div className="formulario">
         <section className="cabeca">
-          <div className="cabeca-linha">
-            <h2>{modo === "ideal" ? "Preço ideal" : "Lucro da venda"}</h2>
-            <Cantos onEscolher={onEscolher} onGuardar={onGuardar} />
-          </div>
+          <h2>{modo === "ideal" ? "Preço ideal" : "Lucro da venda"}</h2>
           <p className="intro">
             {modo === "ideal"
               ? "Informe o custo e a meta. O aplicativo devolve o preço necessário neste marketplace."
@@ -153,7 +142,12 @@ export function Simulador({
         ) : null}
 
         <section className="bloco">
-          <h3>Produto</h3>
+          <div className="cabeca-secao">
+            <h3>Produto</h3>
+            <button type="button" className="secundario" onClick={onEscolher}>
+              Escolher
+            </button>
+          </div>
           <div className="chips" role="radiogroup" aria-label="Marketplace">
             {MARKETPLACES.map((item) => (
               <button
@@ -179,7 +173,20 @@ export function Simulador({
         <Regras formulario={formulario} onChange={onChange} />
 
         <section className="bloco">
-          <h3>Imposto</h3>
+          <div className="cabeca-secao">
+            <h3>Imposto</h3>
+            <button
+              type="button"
+              className="secundario"
+              onClick={() =>
+                patch({
+                  impostosExtras: [...(formulario.impostosExtras ?? []), { id: crypto.randomUUID(), nome: "", aliquota: "" }],
+                })
+              }
+            >
+              Adicionar imposto
+            </button>
+          </div>
           <div className="dupla">
             <Campo label="Nome" value={formulario.impostoNome} onChange={(impostoNome) => patch({ impostoNome })} inputMode="text" />
             <Campo label="Alíquota (%)" value={formulario.impostoAliquota} onChange={(impostoAliquota) => patch({ impostoAliquota })} hint="Incide sobre a venda, não sobre o repasse." />
@@ -202,27 +209,43 @@ export function Simulador({
               ))}
             </select>
           </label>
-          <div className="linha-acoes">
-            <input value={presetNome} onChange={(evento) => setPresetNome(evento.target.value)} placeholder="Empresa A — 9%" aria-label="Nome da alíquota" />
-            <button
-              type="button"
-              className="secundario"
-              onClick={() => {
-                if (!presetNome.trim()) return;
-                onGuardarImposto(presetNome.trim());
-                setPresetNome("");
-              }}
-            >
-              Guardar alíquota
-            </button>
-          </div>
+          {(formulario.impostosExtras ?? []).map((item) => (
+            <div className="despesa" key={item.id}>
+              <div className="dupla">
+                <Campo
+                  label="Nome"
+                  value={item.nome}
+                  inputMode="text"
+                  onChange={(nome) =>
+                    patch({
+                      impostosExtras: formulario.impostosExtras.map((atual) => (atual.id === item.id ? { ...atual, nome } : atual)),
+                    })
+                  }
+                />
+                <Campo
+                  label="Alíquota (%)"
+                  value={item.aliquota}
+                  onChange={(aliquota) =>
+                    patch({
+                      impostosExtras: formulario.impostosExtras.map((atual) => (atual.id === item.id ? { ...atual, aliquota } : atual)),
+                    })
+                  }
+                />
+              </div>
+              <button
+                type="button"
+                className="texto"
+                onClick={() => patch({ impostosExtras: formulario.impostosExtras.filter((atual) => atual.id !== item.id) })}
+              >
+                Remover
+              </button>
+            </div>
+          ))}
         </section>
-
-        <Despesas formulario={formulario} onChange={onChange} />
 
         <section className="bloco">
           <h3>{modo === "ideal" ? "Meta" : "Meta, se quiser comparar"}</h3>
-          <p className="intro">Os três campos mostram o mesmo resultado em bases diferentes. O último que você editar vira a referência.</p>
+          <p className="intro">Lucro, margem e retorno são o mesmo resultado em bases diferentes. O último que você editar vira a referência.</p>
           <Campo
             hero={modo === "ideal"}
             label="Lucro desejado (R$)"
@@ -230,21 +253,24 @@ export function Simulador({
             marca={formulario.referencia === "lucro" ? "referência" : undefined}
             onChange={(metaLucro) => patch({ metaLucro, referencia: "lucro" })}
           />
-          <div className="dupla">
-            <Campo
-              label="Margem sobre a venda (%)"
-              value={formulario.metaMargem}
-              marca={formulario.referencia === "margem" ? "referência" : undefined}
-              onChange={(metaMargem) => patch({ metaMargem, referencia: "margem" })}
-            />
-            <Campo
-              label="Retorno sobre o custo (%)"
-              value={formulario.metaRetorno}
-              marca={formulario.referencia === "retorno" ? "referência" : undefined}
-              onChange={(metaRetorno) => patch({ metaRetorno, referencia: "retorno" })}
-              hint="Não é calculável se o custo for zero."
-            />
-          </div>
+          <details className="avancados" open={avancados} onToggle={(evento) => setAvancados(evento.currentTarget.open)}>
+            <summary>Avançados</summary>
+            <div className="dupla">
+              <Campo
+                label="Margem sobre a venda (%)"
+                value={formulario.metaMargem}
+                marca={formulario.referencia === "margem" ? "referência" : undefined}
+                onChange={(metaMargem) => patch({ metaMargem, referencia: "margem" })}
+              />
+              <Campo
+                label="Retorno sobre o custo (%)"
+                value={formulario.metaRetorno}
+                marca={formulario.referencia === "retorno" ? "referência" : undefined}
+                onChange={(metaRetorno) => patch({ metaRetorno, referencia: "retorno" })}
+                hint="Não é calculável se o custo for zero."
+              />
+            </div>
+          </details>
         </section>
 
         {modo === "ideal" ? (
@@ -257,14 +283,7 @@ export function Simulador({
           </section>
         ) : null}
 
-        <div className="linha-acoes">
-          <button type="button" className="secundario" onClick={onGuardarPadrao}>
-            Usar estas taxas como padrão
-          </button>
-          <button type="button" className="secundario" onClick={onAplicarAtuais}>
-            Recalcular com taxas atuais
-          </button>
-        </div>
+        <Despesas formulario={formulario} onChange={onChange} />
 
         <button type="button" className="primario" onClick={executar}>
           {modo === "ideal" ? "Calcular preço" : "Calcular lucro"}
@@ -314,9 +333,6 @@ function Regras({ formulario, onChange }: { formulario: Formulario; onChange: (u
   return (
     <section className="bloco">
       <h3>Taxas e logística</h3>
-      <p className="selo">
-        {fonte.status} · {fonte.vigencia}
-      </p>
       {formulario.marketplace === "shopee" ? (
         <>
           <Check

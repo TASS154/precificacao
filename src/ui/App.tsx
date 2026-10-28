@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { BancoLocal, Cotacao, Formulario, Produto, SimulacaoSalva } from "../domain/types";
 import { parseNumero } from "../domain/money";
 import { carregarBanco, formularioCompleto, persistirBanco } from "../storage";
-import type { Aba } from "./Abas";
+import { GuardarFixo, type Aba } from "./Abas";
 import { Custo, previaDoRascunho, produtoDoRascunho, rascunhoDoProduto, rascunhoVazio, type RascunhoCusto } from "./Custo";
 import { Galeria, GuardarProduto } from "./Galeria";
 import { Simulador } from "./Simulador";
@@ -155,48 +155,8 @@ export function App() {
             preferencias={banco.preferencias}
             versao={versao}
             onSalvarSimulacao={salvarSimulacao}
-            onGuardarPadrao={() => {
-              setBanco((atual) => ({
-                ...atual,
-                preferencias: {
-                  ...atual.preferencias,
-                  configs: structuredClone(atual.formulario.configs),
-                  impostoNome: atual.formulario.impostoNome,
-                  impostoAliquota: atual.formulario.impostoAliquota,
-                },
-              }));
-              setAvisoSalvo("Estas taxas ficaram como padrão neste navegador.");
-            }}
-            onGuardarImposto={(nome) => {
-              const aliquota = Number(banco.formulario.impostoAliquota.replace(/\./g, "").replace(",", "."));
-              if (!Number.isFinite(aliquota)) return;
-              setBanco((atual) => ({
-                ...atual,
-                preferencias: {
-                  ...atual.preferencias,
-                  presetsImposto: [
-                    { id: crypto.randomUUID(), nome, aliquota },
-                    ...atual.preferencias.presetsImposto.filter((item) => item.nome !== nome),
-                  ],
-                },
-                formulario: { ...atual.formulario, impostoNome: nome },
-              }));
-            }}
-            onAplicarAtuais={() => {
-              patchForm((form) =>
-                formularioCompleto({
-                  ...form,
-                  impostoNome: banco.preferencias.impostoNome,
-                  impostoAliquota: banco.preferencias.impostoAliquota,
-                  configs: structuredClone(banco.preferencias.configs),
-                }),
-              );
-              setVersao((valor) => valor + 1);
-              setAvisoSalvo("Taxas atuais aplicadas. O custo e os preços digitados foram mantidos.");
-            }}
             onAba={setAba}
             onEscolher={() => setGaleriaAberta(true)}
-            onGuardar={abrirGuardar}
           />
         ) : null}
 
@@ -212,11 +172,11 @@ export function App() {
             }}
             onAba={setAba}
             onEscolher={() => setGaleriaAberta(true)}
-            onGuardar={abrirGuardar}
           />
         ) : null}
         {avisoSalvo ? <p className="toast">{avisoSalvo}</p> : null}
       </main>
+      {galeriaAberta || guardarAberto ? null : <GuardarFixo onGuardar={abrirGuardar} />}
 
       {galeriaAberta ? (
         <Galeria

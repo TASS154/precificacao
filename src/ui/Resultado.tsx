@@ -38,7 +38,7 @@ export function ResultadoIdealPainel({
       {cotacao.precoAnuncio !== cotacao.precoEfetivo ? (
         <p className="linha-forte">Preço original do anúncio: {formatBRL(cotacao.precoAnuncio)}</p>
       ) : null}
-      <Resumo cotacao={cotacao} meta={meta} />
+      <Resumo cotacao={cotacao} meta={meta} mostrarPreco={false} />
       {resultado.precoMinimo?.ok ? <Minimo cotacao={resultado.precoMinimo} /> : null}
       <Detalhes cotacao={cotacao} />
       <Salvar nome={nomeSimulacao} onNome={onNome} onSalvar={onSalvar} />
@@ -78,7 +78,7 @@ export function ResultadoLucroPainel({
       <p className="numero">{formatBRL(cotacao.lucro)}</p>
       <p className={`status status-${status.status}`}>{status.texto}</p>
       {meta ? <p className="meta-usada">Meta informada: {rotuloMeta(meta)}</p> : <p className="meta-usada">Sem meta nesta conta</p>}
-      <Resumo cotacao={cotacao} meta={null} />
+      <Resumo cotacao={cotacao} meta={null} mostrarPreco />
       <Detalhes cotacao={cotacao} />
       <Salvar nome={nomeSimulacao} onNome={onNome} onSalvar={onSalvar} />
     </section>
@@ -99,16 +99,18 @@ export function ListaMotivos({ motivos }: { motivos: string[] }) {
   );
 }
 
-function Resumo({ cotacao, meta }: { cotacao: Cotacao; meta: Meta | null }) {
+function Resumo({ cotacao, meta, mostrarPreco }: { cotacao: Cotacao; meta: Meta | null; mostrarPreco: boolean }) {
   const status = statusDoResultado(cotacao.lucro, meta, cotacao);
   return (
     <>
       {meta ? <p className={`status status-${status.status}`}>{status.texto}</p> : null}
       <dl className="grade">
-        <div>
-          <dt>Preço efetivo</dt>
-          <dd>{formatBRL(cotacao.precoEfetivo)}</dd>
-        </div>
+        {mostrarPreco ? (
+          <div>
+            <dt>Preço efetivo</dt>
+            <dd>{formatBRL(cotacao.precoEfetivo)}</dd>
+          </div>
+        ) : null}
         <div>
           <dt>Repasse estimado</dt>
           <dd>{formatBRL(cotacao.repasse)}</dd>
@@ -116,10 +118,6 @@ function Resumo({ cotacao, meta }: { cotacao: Cotacao; meta: Meta | null }) {
         <div>
           <dt>Imposto</dt>
           <dd>{formatBRL(cotacao.imposto)}</dd>
-        </div>
-        <div>
-          <dt>Custo do produto</dt>
-          <dd>{formatBRL(cotacao.custoKit)}</dd>
         </div>
         <div>
           <dt>Lucro</dt>

@@ -56,6 +56,7 @@ export function formularioPadrao(): Formulario {
     referencia: "lucro",
     impostoNome: "Operação — 9%",
     impostoAliquota: "9",
+    impostosExtras: [],
     despesas: [],
     configs: configsPadrao(),
   };

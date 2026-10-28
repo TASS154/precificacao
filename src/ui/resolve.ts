@@ -21,6 +21,14 @@ export function resolver(form: Formulario, modo: "ideal" | "lucro"): Resolvido {
   }
   const imposto = parseNumero(form.impostoAliquota);
   if (imposto == null) motivos.push("Informe a alíquota do imposto.");
+  const impostosExtras = (form.impostosExtras ?? []).flatMap((item) => {
+    const aliquota = parseNumero(item.aliquota);
+    if (aliquota == null) {
+      motivos.push(`Informe a alíquota de ${item.nome || "o imposto adicional"}.`);
+      return [];
+    }
+    return [{ id: item.id, nome: item.nome, aliquota }];
+  });
 
   let precoAnuncio = 0;
   if (modo === "lucro") {
@@ -37,6 +45,9 @@ export function resolver(form: Formulario, modo: "ideal" | "lucro"): Resolvido {
   if (motivos.length || custo == null || quantidade == null || imposto == null) {
     return { motivos, meta };
   }
+  if (imposto + impostosExtras.reduce((total, item) => total + item.aliquota, 0) >= 100) {
+    return { motivos: ["A soma dos impostos precisa ficar abaixo de 100%."], meta };
+  }
 
   const entrada: EntradaResolvida = {
     ...form.configs,
@@ -50,6 +61,7 @@ export function resolver(form: Formulario, modo: "ideal" | "lucro"): Resolvido {
     quantidade,
     embalagemKit: numeroOpcional(form.embalagemKit),
     impostoAliquota: imposto,
+    impostosExtras,
     despesas: form.despesas.filter((item) => item.ativa),
   };
   return { motivos: [], entrada, meta: modo === "ideal" ? meta : meta };

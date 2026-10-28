@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { calcularCustoUnitario } from "../domain/cost";
 import { formatBRL, parseNumero } from "../domain/money";
 import type { ItemCusto, ModoCusto, Produto } from "../domain/types";
-import { Abas, Cantos, type Aba } from "./Abas";
+import { Abas, type Aba } from "./Abas";
 import { Campo, CampoNumero, Opcao } from "./Campo";
 
 export interface RascunhoCusto {
@@ -81,7 +81,6 @@ export function Custo({
   onUsar,
   onAba,
   onEscolher,
-  onGuardar,
 }: {
   rascunho: RascunhoCusto;
   onChange: (rascunho: RascunhoCusto) => void;
@@ -89,7 +88,6 @@ export function Custo({
   onUsar: (produto: Produto) => void;
   onAba: (aba: Aba) => void;
   onEscolher: () => void;
-  onGuardar: () => void;
 }) {
   const [aviso, setAviso] = useState("");
   const previa = useMemo(() => previaDoRascunho(rascunho), [rascunho]);
@@ -107,9 +105,11 @@ export function Custo({
   return (
     <div className="coluna">
       <section className="cabeca">
-        <div className="cabeca-linha">
+        <div className="cabeca-secao">
           <h2>Custo do produto</h2>
-          <Cantos onEscolher={onEscolher} onGuardar={onGuardar} />
+          <button type="button" className="secundario" onClick={onEscolher}>
+            Escolher
+          </button>
         </div>
         <p className="intro">O preenchimento é por unidade. A perda ajusta os custos antes da embalagem.</p>
         <Abas aba="custo" onChange={onAba} />

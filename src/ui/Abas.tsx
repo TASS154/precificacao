@@ -25,15 +25,10 @@ export function Abas({ aba, onChange }: { aba: Aba; onChange: (aba: Aba) => void
   );
 }
 
-export function Cantos({ onEscolher, onGuardar }: { onEscolher: () => void; onGuardar: () => void }) {
+export function GuardarFixo({ onGuardar }: { onGuardar: () => void }) {
   return (
-    <div className="cantos">
-      <button type="button" className="secundario" onClick={onEscolher}>
-        Escolher
-      </button>
-      <button type="button" className="bolha" onClick={onGuardar} aria-label="Guardar produto">
-        +
-      </button>
-    </div>
+    <button type="button" className="bolha bolha-fixa" onClick={onGuardar} aria-label="Guardar produto">
+      +
+    </button>
   );
 }

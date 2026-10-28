@@ -21,6 +21,7 @@ export function formularioCompleto(parcial?: Partial<Formulario>): Formulario {
     ...base,
     ...parcial,
     despesas: parcial?.despesas ?? [],
+    impostosExtras: parcial?.impostosExtras ?? [],
     configs: configsCompletas(parcial?.configs),
   };
 }

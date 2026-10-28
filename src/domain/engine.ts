@@ -39,6 +39,7 @@ export function entradaBase(parcial: Partial<EntradaResolvida> & Pick<EntradaRes
     quantidade: 1,
     embalagemKit: 0,
     impostoAliquota: 9,
+    impostosExtras: [],
     despesas: [],
     ...configs,
     ...parcial,
@@ -436,8 +437,9 @@ function calcularBruto(entrada: EntradaResolvida): Bruto & { avisoFaixa?: AvisoF
   if (entrada.descontoPlataforma < 0 || entrada.descontoPlataforma > 100) {
     bloqueios.push("O desconto da plataforma precisa ficar entre 0% e 100%.");
   }
-  if (entrada.impostoAliquota < 0 || entrada.impostoAliquota >= 100) {
-    bloqueios.push("O imposto precisa ser de 0% até menos de 100%.");
+  const aliquotaTotal = entrada.impostoAliquota + (entrada.impostosExtras ?? []).reduce((total, item) => total + item.aliquota, 0);
+  if (entrada.impostoAliquota < 0 || (entrada.impostosExtras ?? []).some((item) => item.aliquota < 0) || aliquotaTotal >= 100) {
+    bloqueios.push("A soma dos impostos precisa ser de 0% até menos de 100%.");
   }
 
   let precoEfetivo = entrada.precoEfetivo;
@@ -503,6 +505,18 @@ function calcularBruto(entrada: EntradaResolvida): Bruto & { avisoFaixa?: AvisoF
       baseImposto != null ? "Sobre o valor da nota" : "Sobre o preço efetivo, não sobre o repasse",
     ),
   );
+  for (const extra of entrada.impostosExtras ?? []) {
+    linhas.push(
+      linha(
+        `imposto-${extra.id}`,
+        `${extra.nome || "Imposto"} ${roundPercent(extra.aliquota)}%`,
+        (impostoBase * extra.aliquota) / 100,
+        "imposto",
+        false,
+        baseImposto != null ? "Sobre o valor da nota" : "Sobre o preço efetivo, não sobre o repasse",
+      ),
+    );
+  }
   linhas.push(
     linha(
       "custo",

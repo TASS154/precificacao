@@ -48,7 +48,21 @@ main {
   gap: 12px;
 }
 .cabeca-linha h2 { flex: 1; min-width: 0; }
-.cantos { display: flex; flex: none; align-items: center; gap: 8px; }
+.cabeca-secao { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.cabeca-secao h2, .cabeca-secao h3 { margin: 0; }
+.bolha-fixa { position: fixed; z-index: 30; top: 16px; right: 16px; }
+.avancados { margin-top: 8px; }
+.avancados summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  color: var(--wood-deep);
+  font-weight: 600;
+}
+@media (max-width: 720px) {
+  .cabeca { padding-right: 52px; }
+}
 .bolha {
   display: inline-flex;
   align-items: center;

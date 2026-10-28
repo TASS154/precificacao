@@ -99,6 +99,7 @@ export interface EntradaResolvida extends Configs {
   quantidade: number;
   embalagemKit: number;
   impostoAliquota: number;
+  impostosExtras: { id: string; nome: string; aliquota: number }[];
   despesas: Despesa[];
 }
 
@@ -192,6 +193,12 @@ export interface PresetImposto {
   aliquota: number;
 }
 
+export interface ImpostoExtra {
+  id: string;
+  nome: string;
+  aliquota: string;
+}
+
 export interface Formulario {
   marketplace: MarketplaceId;
   nomeProduto: string;
@@ -209,6 +216,7 @@ export interface Formulario {
   referencia: MetaTipo;
   impostoNome: string;
   impostoAliquota: string;
+  impostosExtras: ImpostoExtra[];
   despesas: Despesa[];
   configs: Configs;
 }
