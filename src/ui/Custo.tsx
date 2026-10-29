@@ -103,7 +103,8 @@ export function Custo({
   }
 
   return (
-    <div className="coluna">
+    <div className="simulador">
+      <div className="formulario">
       <section className="cabeca">
         <div className="cabeca-secao">
           <h2>Custo do produto</h2>
@@ -154,6 +155,8 @@ export function Custo({
         </div>
       </section>
 
+      </div>
+      <div className="resultado-coluna">
       <section className="resultado">
         <p className="kicker">Custo unitário</p>
         {previa.ok ? (
@@ -198,6 +201,7 @@ export function Custo({
           </button>
         </div>
       </section>
+      </div>
     </div>
   );
 }

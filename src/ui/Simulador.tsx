@@ -83,7 +83,7 @@ export function Simulador({
       setBaseCalculada(JSON.stringify(proximo));
       setPainel({ tipo: "lucro", cotacao, meta: resolvido.meta });
     }
-    ancora.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    ancora.current?.scrollTo({ top: 0 });
   }, [versao]);
 
   function executar() {
@@ -91,7 +91,7 @@ export function Simulador({
     const resolvido = resolver(form, modo);
     if (!resolvido.entrada || resolvido.motivos.length || (modo === "ideal" && !resolvido.meta)) {
       setPainel({ tipo: "motivos", motivos: resolvido.motivos });
-      ancora.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      ancora.current?.scrollTo({ top: 0 });
       return;
     }
     if (modo === "ideal" && resolvido.meta) {
@@ -107,7 +107,7 @@ export function Simulador({
       setBaseCalculada(JSON.stringify(proximo));
       setPainel({ tipo: "lucro", cotacao, meta: resolvido.meta });
     }
-    ancora.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    ancora.current?.scrollTo({ top: 0 });
   }
 
   const desatualizado = painel.tipo !== "vazio" && painel.tipo !== "motivos" && baseCalculada && baseCalculada !== JSON.stringify(formulario);
@@ -148,7 +148,7 @@ export function Simulador({
               Escolher
             </button>
           </div>
-          <div className="chips" role="radiogroup" aria-label="Marketplace">
+          <div className="chips mercados" role="radiogroup" aria-label="Marketplace">
             {MARKETPLACES.map((item) => (
               <button
                 key={item.id}
@@ -290,7 +290,7 @@ export function Simulador({
         </button>
       </div>
 
-      <div ref={ancora}>
+      <div className="resultado-coluna" ref={ancora}>
         {desatualizado ? <p className="nota">Os dados mudaram. Calcule de novo para atualizar o resultado.</p> : null}
         {painel.tipo === "vazio" ? (
           <section className="resultado espera">
