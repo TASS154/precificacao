@@ -28,6 +28,7 @@ export function App() {
   const [avisoSalvo, setAvisoSalvo] = useState("");
   const [avisoSaindo, setAvisoSaindo] = useState(false);
   const [tutorialAberto, setTutorialAberto] = useState(() => visitanteLocal() == null);
+  const [tutorialManual, setTutorialManual] = useState(false);
   const [tourAlvo, setTourAlvo] = useState<string | null>(null);
   const [parteTour, setParteTour] = useState<"item" | "item-imposto" | "empresa" | null>(null);
   const [tourGuardar, setTourGuardar] = useState(false);
@@ -206,8 +207,14 @@ export function App() {
     setParteTour(null);
   }
 
+  function abrirTutorial() {
+    setTutorialManual(true);
+    setTutorialAberto(true);
+  }
+
   function fecharTutorial() {
     setTutorialAberto(false);
+    setTutorialManual(false);
     setTourAlvo(null);
     definirGuardarTour(null);
     restaurarCusto();
@@ -286,6 +293,11 @@ export function App() {
   return (
     <div className="app">
       <main>
+        {tutorialAberto ? null : (
+          <button type="button" className="tour-abrir" onClick={abrirTutorial}>
+            Tutorial
+          </button>
+        )}
         <div className={`modo-palco ${fase} ${sentido}`} key={visivel}>
           {visivel === "custo" ? (
             <Custo
@@ -372,6 +384,7 @@ export function App() {
           onGuardar={definirGuardarTour}
           onDestacar={setTourAlvo}
           onFechar={fecharTutorial}
+          manual={tutorialManual}
         />
       ) : null}
 

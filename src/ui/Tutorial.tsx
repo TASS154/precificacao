@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { nomeJaApresentado, registrarApresentacao } from "../nuvem";
 import type { ModoCusto } from "../domain/types";
-import { guardarVisitanteLocal, nomeCompleto } from "../visitante";
+import { guardarVisitanteLocal, nomeCompleto, visitanteLocal } from "../visitante";
 import { type Aba } from "./Abas";
 import { Campo } from "./Campo";
 
@@ -62,6 +62,7 @@ export function Tutorial({
   onGuardar,
   onDestacar,
   onFechar,
+  manual = false,
 }: {
   modo: Aba;
   custoModo: ModoCusto;
@@ -71,10 +72,11 @@ export function Tutorial({
   onGuardar: (parte: ParteGuardar | null) => void;
   onDestacar: (alvo: string | null) => void;
   onFechar: () => void;
+  manual?: boolean;
 }) {
   const [nome, setNome] = useState("");
   const [erro, setErro] = useState("");
-  const [passo, setPasso] = useState(-1);
+  const [passo, setPasso] = useState(() => (manual && visitanteLocal() ? 0 : -1));
   const [caixa, setCaixa] = useState<{ top: number; left: number; width: number; height: number } | null>(null);
   const [aguardando, setAguardando] = useState(false);
 
@@ -140,11 +142,11 @@ export function Tutorial({
     try {
       const conhecido = await nomeJaApresentado(limpo);
       guardarVisitanteLocal(limpo);
-      if (conhecido) {
+      if (conhecido && !manual) {
         onFechar();
         return;
       }
-      await registrarApresentacao(limpo);
+      if (!conhecido) await registrarApresentacao(limpo);
       setPasso(0);
     } catch {
       guardarVisitanteLocal(limpo);

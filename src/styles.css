@@ -205,6 +205,19 @@ main {
   from { opacity: 1; transform: none; }
   to { opacity: 0; transform: translateX(28px); }
 }
+.tour-abrir {
+  position: fixed;
+  z-index: 8;
+  top: 14px;
+  right: 16px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--wood-deep);
+  box-shadow: 0 6px 16px rgba(63, 41, 28, 0.08);
+}
 .tour {
   position: fixed;
   inset: 0;
