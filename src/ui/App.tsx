@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { BancoLocal, Cotacao, Formulario, Produto, SimulacaoSalva } from "../domain/types";
 import { parseNumero } from "../domain/money";
 import { carregarBanco, formularioCompleto, persistirBanco } from "../storage";
-import { GuardarFixo, type Aba } from "./Abas";
+import { type Aba } from "./Abas";
 import { Custo, previaDoRascunho, produtoDoRascunho, rascunhoDoProduto, rascunhoVazio, type RascunhoCusto } from "./Custo";
 import { Galeria, GuardarProduto } from "./Galeria";
 import { Simulador } from "./Simulador";
@@ -157,6 +157,7 @@ export function App() {
             onSalvarSimulacao={salvarSimulacao}
             onAba={setAba}
             onEscolher={() => setGaleriaAberta(true)}
+            onGuardar={galeriaAberta || guardarAberto ? undefined : abrirGuardar}
           />
         ) : null}
 
@@ -172,12 +173,11 @@ export function App() {
             }}
             onAba={setAba}
             onEscolher={() => setGaleriaAberta(true)}
+            onGuardar={galeriaAberta || guardarAberto ? undefined : abrirGuardar}
           />
         ) : null}
         {avisoSalvo ? <p className="toast">{avisoSalvo}</p> : null}
       </main>
-      {galeriaAberta || guardarAberto ? null : <GuardarFixo onGuardar={abrirGuardar} />}
-
       {galeriaAberta ? (
         <Galeria
           produtos={banco.produtos}

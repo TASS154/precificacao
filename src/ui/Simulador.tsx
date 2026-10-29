@@ -3,7 +3,7 @@ import { FONTES } from "../domain/defaults";
 import { calcularPrecoIdeal, cotar } from "../domain/engine";
 import { MARKETPLACES } from "../domain/types";
 import type { Cotacao, Despesa, Formulario, Meta, Preferencias, ResultadoIdeal } from "../domain/types";
-import { Abas, type Aba } from "./Abas";
+import { Abas, GuardarFixo, type Aba } from "./Abas";
 import { Campo, CampoNumero, Check, Opcao } from "./Campo";
 import { ListaMotivos, ResultadoIdealPainel, ResultadoLucroPainel } from "./Resultado";
 import { sincronizarMetas, resolver } from "./resolve";
@@ -30,6 +30,7 @@ export function Simulador({
   onSalvarSimulacao,
   onAba,
   onEscolher,
+  onGuardar,
 }: {
   modo: "ideal" | "lucro";
   formulario: Formulario;
@@ -39,6 +40,7 @@ export function Simulador({
   onSalvarSimulacao: (nome: string, calculadora: "ideal" | "lucro", resumo: Cotacao) => void;
   onAba: (aba: Aba) => void;
   onEscolher: () => void;
+  onGuardar?: () => void;
 }) {
   const [painel, setPainel] = useState<Painel>({ tipo: "vazio" });
   const [nomeSimulacao, setNomeSimulacao] = useState(formulario.nomeProduto);
@@ -120,6 +122,7 @@ export function Simulador({
 
   return (
     <div className="simulador">
+      <div className="formulario-coluna">
       <div className="formulario">
         <section className="cabeca">
           <h2>{modo === "ideal" ? "Preço ideal" : "Lucro da venda"}</h2>
@@ -288,6 +291,8 @@ export function Simulador({
         <button type="button" className="primario" onClick={executar}>
           {modo === "ideal" ? "Calcular preço" : "Calcular lucro"}
         </button>
+      </div>
+      {onGuardar ? <GuardarFixo onGuardar={onGuardar} /> : null}
       </div>
 
       <div className="resultado-coluna" ref={ancora}>

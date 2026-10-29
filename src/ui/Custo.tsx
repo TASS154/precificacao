@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { calcularCustoUnitario } from "../domain/cost";
 import { formatBRL, parseNumero } from "../domain/money";
 import type { ItemCusto, ModoCusto, Produto } from "../domain/types";
-import { Abas, type Aba } from "./Abas";
+import { Abas, GuardarFixo, type Aba } from "./Abas";
 import { Campo, CampoNumero, Opcao } from "./Campo";
 
 export interface RascunhoCusto {
@@ -81,6 +81,7 @@ export function Custo({
   onUsar,
   onAba,
   onEscolher,
+  onGuardar,
 }: {
   rascunho: RascunhoCusto;
   onChange: (rascunho: RascunhoCusto) => void;
@@ -88,6 +89,7 @@ export function Custo({
   onUsar: (produto: Produto) => void;
   onAba: (aba: Aba) => void;
   onEscolher: () => void;
+  onGuardar?: () => void;
 }) {
   const [aviso, setAviso] = useState("");
   const previa = useMemo(() => previaDoRascunho(rascunho), [rascunho]);
@@ -104,6 +106,7 @@ export function Custo({
 
   return (
     <div className="simulador">
+      <div className="formulario-coluna">
       <div className="formulario">
       <section className="cabeca">
         <div className="cabeca-secao">
@@ -155,6 +158,8 @@ export function Custo({
         </div>
       </section>
 
+      </div>
+      {onGuardar ? <GuardarFixo onGuardar={onGuardar} /> : null}
       </div>
       <div className="resultado-coluna">
       <section className="resultado">

@@ -177,19 +177,24 @@ export function GuardarProduto({
   const [impostoNome, setImpostoNome] = useState(inicial.impostoNome);
   const [aliquota, setAliquota] = useState(inicial.impostoAliquota);
   const [erro, setErro] = useState("");
+  const [produtoAberto, setProdutoAberto] = useState(true);
+  const [impostoAberto, setImpostoAberto] = useState(true);
 
   function confirmar() {
     const custoNumero = parseNumero(custo);
     const aliquotaNumero = parseNumero(aliquota);
     if (!nome.trim()) {
+      setProdutoAberto(true);
       setErro("Dê um nome ao produto.");
       return;
     }
     if (custoNumero == null || custoNumero < 0) {
+      setProdutoAberto(true);
       setErro("Informe o custo do produto.");
       return;
     }
     if (aliquotaNumero == null || aliquotaNumero < 0) {
+      setImpostoAberto(true);
       setErro("Informe a alíquota do imposto. Use 0 se não houver.");
       return;
     }
@@ -204,11 +209,41 @@ export function GuardarProduto({
   return (
     <Modal titulo="Guardar produto" onFechar={onFechar} estreito>
       <p className="intro">O item fica salvo com este custo e com o imposto, nome e percentual.</p>
-      <Campo label="Nome do produto" value={nome} onChange={setNome} inputMode="text" />
-      <Campo label="Custo" value={custo} onChange={setCusto} hint="Custo unitário, já com a embalagem dele." />
-      <div className="dupla">
-        <Campo label="Nome do imposto" value={impostoNome} onChange={setImpostoNome} inputMode="text" />
-        <Campo label="Alíquota (%)" value={aliquota} onChange={setAliquota} />
+      <div className="guardar-secoes">
+        <section className={produtoAberto ? "guardar-secao aberta" : "guardar-secao"}>
+          <button
+            type="button"
+            className="guardar-aba"
+            aria-expanded={produtoAberto}
+            onClick={() => setProdutoAberto((aberto) => !aberto)}
+          >
+            Produto
+            <span>{produtoAberto ? "Fechar" : "Abrir"}</span>
+          </button>
+          {produtoAberto ? (
+            <>
+              <Campo label="Nome do produto" value={nome} onChange={setNome} inputMode="text" />
+              <Campo label="Custo" value={custo} onChange={setCusto} hint="Custo unitário, já com a embalagem dele." />
+            </>
+          ) : null}
+        </section>
+        <section className={impostoAberto ? "guardar-secao aberta" : "guardar-secao"}>
+          <button
+            type="button"
+            className="guardar-aba"
+            aria-expanded={impostoAberto}
+            onClick={() => setImpostoAberto((aberto) => !aberto)}
+          >
+            Imposto
+            <span>{impostoAberto ? "Fechar" : "Abrir"}</span>
+          </button>
+          {impostoAberto ? (
+            <div className="dupla">
+              <Campo label="Nome do imposto" value={impostoNome} onChange={setImpostoNome} inputMode="text" />
+              <Campo label="Alíquota (%)" value={aliquota} onChange={setAliquota} />
+            </div>
+          ) : null}
+        </section>
       </div>
       {erro ? <p className="nota">{erro}</p> : null}
       <div className="linha-acoes modal-acoes">
