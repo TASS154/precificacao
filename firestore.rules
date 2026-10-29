@@ -417,6 +417,16 @@ service cloud.firestore {
         allow delete: if true;
       }
 
+      match /visitantes/{visitanteId} {
+        allow read: if true;
+        allow create: if request.resource.data.keys().hasOnly(['nome', 'criadoEm'])
+          && request.resource.data.nome is string
+          && request.resource.data.nome.size() > 0
+          && request.resource.data.nome.size() <= 120
+          && request.resource.data.criadoEm == request.time;
+        allow update, delete: if false;
+      }
+
       match /simulacoes/{simulacaoId} {
         allow read: if true;
         allow create: if simulacaoValida(simulacaoId);

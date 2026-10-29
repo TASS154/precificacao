@@ -12,10 +12,12 @@ import type { BancoLocal, Cotacao, Formulario, Preferencias, PresetImposto, Prod
 import { parseNumero } from "../domain/money";
 import { carregarNuvem, mesclarBancos, salvarNuvem } from "../nuvem";
 import { carregarBanco, formularioCompleto, persistirBanco } from "../storage";
+import { visitanteLocal } from "../visitante";
 import { type Aba } from "./Abas";
 import { Custo, previaDoRascunho, produtoDoRascunho, rascunhoDoProduto, rascunhoVazio, type RascunhoCusto } from "./Custo";
 import { Galeria, GuardarProduto } from "./Galeria";
 import { Simulador } from "./Simulador";
+import { Tutorial } from "./Tutorial";
 import { textoNumero } from "./resolve";
 
 export function App() {
@@ -24,6 +26,11 @@ export function App() {
   const [rascunho, setRascunho] = useState<RascunhoCusto>(() => rascunhoVazio());
   const [versao, setVersao] = useState(0);
   const [avisoSalvo, setAvisoSalvo] = useState("");
+  const [avisoSaindo, setAvisoSaindo] = useState(false);
+  const [tutorialAberto, setTutorialAberto] = useState(() => visitanteLocal() == null);
+  const [visivel, setVisivel] = useState<Aba>("ideal");
+  const [fase, setFase] = useState<"entra" | "sai">("entra");
+  const [sentido, setSentido] = useState<"avanca" | "volta">("avanca");
   const [galeriaAberta, setGaleriaAberta] = useState(false);
   const [guardarAberto, setGuardarAberto] = useState(false);
   const [guardarInicial, setGuardarInicial] = useState({ nome: "", custo: "", imposto: impostoDaEdicao({ impostoPresetId: null, impostoNome: "", impostoCnpj: "", impostoAliquota: "", impostoBase: "venda" as const, valorNota: "", impostosExtras: [] }) });
@@ -53,6 +60,29 @@ export function App() {
       ativo = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!avisoSalvo) return;
+    setAvisoSaindo(false);
+    const sair = window.setTimeout(() => setAvisoSaindo(true), 3200);
+    const limpar = window.setTimeout(() => setAvisoSalvo(""), 3600);
+    return () => {
+      window.clearTimeout(sair);
+      window.clearTimeout(limpar);
+    };
+  }, [avisoSalvo]);
+
+  useEffect(() => {
+    if (aba === visivel) return;
+    const ordem: Aba[] = ["ideal", "lucro", "custo"];
+    setSentido(ordem.indexOf(aba) >= ordem.indexOf(visivel) ? "avanca" : "volta");
+    setFase("sai");
+    const timer = window.setTimeout(() => {
+      setVisivel(aba);
+      setFase("entra");
+    }, 190);
+    return () => window.clearTimeout(timer);
+  }, [aba, visivel]);
 
   useEffect(() => {
     if (!nuvemPronta) return;
@@ -214,39 +244,38 @@ export function App() {
   return (
     <div className="app">
       <main>
-        {aba === "ideal" || aba === "lucro" ? (
-          <Simulador
-            key={aba}
-            modo={aba}
-            formulario={banco.formulario}
-            onChange={patchForm}
-            preferencias={banco.preferencias}
-            produtoAtual={banco.produtos.find((item) => item.id === banco.formulario.produtoId) ?? null}
-            versao={versao}
-            onSalvarImposto={() => salvarLista(impostoDaEdicao(banco.formulario))}
-            onSalvarSimulacao={salvarSimulacao}
-            onAba={setAba}
-            onEscolher={() => setGaleriaAberta(true)}
-            onGuardar={galeriaAberta || guardarAberto ? undefined : abrirGuardar}
-          />
-        ) : null}
-
-        {aba === "custo" ? (
-          <Custo
-            rascunho={rascunho}
-            onChange={setRascunho}
-            onSalvar={salvarProduto}
-            onUsar={(produto) => {
-              salvarProduto(produto);
-              usarProduto(produto);
-              setAba("ideal");
-            }}
-            onAba={setAba}
-            onEscolher={() => setGaleriaAberta(true)}
-            onGuardar={galeriaAberta || guardarAberto ? undefined : abrirGuardar}
-          />
-        ) : null}
-        {avisoSalvo ? <p className="toast">{avisoSalvo}</p> : null}
+        <div className={`modo-palco ${fase} ${sentido}`} key={visivel}>
+          {visivel === "custo" ? (
+            <Custo
+              rascunho={rascunho}
+              onChange={setRascunho}
+              onSalvar={salvarProduto}
+              onUsar={(produto) => {
+                salvarProduto(produto);
+                usarProduto(produto);
+                setAba("ideal");
+              }}
+              abaPedido={aba}
+              onAba={setAba}
+              onEscolher={() => setGaleriaAberta(true)}
+              onGuardar={galeriaAberta || guardarAberto ? undefined : abrirGuardar}
+            />
+          ) : (
+            <Simulador
+              modo={visivel}
+              abaPedido={aba}
+              formulario={banco.formulario}
+              onChange={patchForm}
+              produtoAtual={banco.produtos.find((item) => item.id === banco.formulario.produtoId) ?? null}
+              versao={versao}
+              onSalvarSimulacao={salvarSimulacao}
+              onAba={setAba}
+              onEscolher={() => setGaleriaAberta(true)}
+              onGuardar={galeriaAberta || guardarAberto ? undefined : abrirGuardar}
+            />
+          )}
+        </div>
+        {avisoSalvo ? <p className={avisoSaindo ? "toast saindo" : "toast"}>{avisoSalvo}</p> : null}
       </main>
       {galeriaAberta ? (
         <Galeria
@@ -289,6 +318,8 @@ export function App() {
           onExcluirSimulacao={(id) => setBanco((atual) => ({ ...atual, simulacoes: atual.simulacoes.filter((item) => item.id !== id) }))}
         />
       ) : null}
+
+      {tutorialAberto && !galeriaAberta && !guardarAberto ? <Tutorial onFechar={() => setTutorialAberto(false)} /> : null}
 
       {guardarAberto ? (
         <GuardarProduto

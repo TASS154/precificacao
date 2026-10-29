@@ -27,7 +27,7 @@ export function Abas({ aba, onChange }: { aba: Aba; onChange: (aba: Aba) => void
 
 export function GuardarFixo({ onGuardar }: { onGuardar: () => void }) {
   return (
-    <button type="button" className="bolha bolha-fixa" onClick={onGuardar} aria-label="Guardar produto">
+    <button type="button" className="bolha bolha-fixa" onClick={onGuardar} aria-label="Guardar produto" data-tour="guardar">
       +
     </button>
   );

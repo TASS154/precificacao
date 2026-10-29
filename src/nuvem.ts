@@ -11,6 +11,7 @@ import {
 } from "firebase/firestore";
 import type { BancoLocal, Produto, SimulacaoSalva } from "./domain/types";
 import { formularioCompleto, preferenciasCompletas } from "./storage";
+import { idDoNome } from "./visitante";
 import { db } from "./firebase";
 
 const COLECAO = "precificacao";
@@ -90,6 +91,18 @@ async function espelharColecao(nome: "produtos" | "simulacoes", documentos: { id
     }
   });
   if (operacoes) await lote.commit();
+}
+
+export async function nomeJaApresentado(nome: string): Promise<boolean> {
+  const snap = await getDoc(doc(db, COLECAO, DOC, "visitantes", idDoNome(nome)));
+  return snap.exists();
+}
+
+export async function registrarApresentacao(nome: string) {
+  const referencia = doc(db, COLECAO, DOC, "visitantes", idDoNome(nome));
+  const snap = await getDoc(referencia);
+  if (snap.exists()) return;
+  await setDoc(referencia, { nome: nome.trim(), criadoEm: serverTimestamp() });
 }
 
 export async function salvarNuvem(banco: BancoLocal) {

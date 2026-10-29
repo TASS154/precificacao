@@ -4,7 +4,7 @@ import { cnpjCompleto, mascaraCnpj, type ImpostoEdicao } from "../domain/imposto
 import { formatBRL, formatPercent, parseNumero } from "../domain/money";
 import type { PresetImposto, Produto, SimulacaoSalva } from "../domain/types";
 import { Campo } from "./Campo";
-import { ImpostoCampos } from "./ImpostoCampos";
+import { ImpostoEmpresa, ImpostoItem } from "./ImpostoCampos";
 
 function Modal({
   titulo,
@@ -186,91 +186,101 @@ export function GuardarProduto({
   const [nome, setNome] = useState(inicial.nome);
   const [custo, setCusto] = useState(inicial.custo);
   const [imposto, setImposto] = useState(inicial.imposto);
+  const [aliquotaEmpresa, setAliquotaEmpresa] = useState(inicial.imposto.aliquota);
+  const [aliquotaItem, setAliquotaItem] = useState(inicial.imposto.aliquota);
   const [erro, setErro] = useState("");
-  const [produtoAberto, setProdutoAberto] = useState(true);
-  const [impostoAberto, setImpostoAberto] = useState(true);
+  const [parte, setParte] = useState<"item" | "item-imposto" | "empresa">("item");
 
   function confirmar() {
     const custoNumero = parseNumero(custo);
-    const aliquotaNumero = parseNumero(imposto.aliquota);
+    const aliquotaNumero = parseNumero(aliquotaItem);
+    const aliquotaDaEmpresa = parseNumero(aliquotaEmpresa);
     const nota = parseNumero(imposto.valorNota);
     if (!nome.trim()) {
-      setProdutoAberto(true);
+      setParte("item");
       setErro("Dê um nome ao produto.");
       return;
     }
     if (custoNumero == null || custoNumero < 0) {
-      setProdutoAberto(true);
+      setParte("item");
       setErro("Informe o custo do produto.");
       return;
     }
     if (aliquotaNumero == null || aliquotaNumero < 0 || aliquotaNumero >= 100) {
-      setImpostoAberto(true);
-      setErro("Informe a alíquota do imposto. Use 0 se não houver.");
+      setParte("item-imposto");
+      setErro("Informe a alíquota do item. Use 0 se não houver.");
+      return;
+    }
+    if (!imposto.nome.trim() || aliquotaDaEmpresa == null || aliquotaDaEmpresa < 0 || aliquotaDaEmpresa >= 100) {
+      setParte("empresa");
+      setErro("Informe o nome e a alíquota da empresa.");
       return;
     }
     if (!cnpjCompleto(imposto.cnpj)) {
-      setImpostoAberto(true);
+      setParte("empresa");
       setErro("O CNPJ precisa ter 14 dígitos.");
       return;
     }
     if (imposto.base === "nota" && !notaNaTemu && (nota == null || nota < 0)) {
-      setImpostoAberto(true);
+      setParte("item-imposto");
       setErro("Informe o valor da nota fiscal. A base tributável deste imposto é a nota.");
       return;
     }
     if (imposto.extras.some((item) => parseNumero(item.aliquota) == null)) {
-      setImpostoAberto(true);
+      setParte("item-imposto");
       setErro("Informe a alíquota de cada imposto extra.");
       return;
     }
-    onGuardar({ nome: nome.trim(), custo: custoNumero, imposto });
+    onGuardar({ nome: nome.trim(), custo: custoNumero, imposto: { ...imposto, aliquota: aliquotaItem } });
   }
 
   return (
-    <Modal titulo="Guardar produto" onFechar={onFechar} estreito>
-      <p className="intro">O item fica salvo com este custo e com o imposto da empresa: nome, CNPJ, alíquota e base.</p>
-      <div className="guardar-secoes">
-        <section className={produtoAberto ? "guardar-secao aberta" : "guardar-secao"}>
-          <button
-            type="button"
-            className="guardar-aba"
-            aria-expanded={produtoAberto}
-            onClick={() => setProdutoAberto((aberto) => !aberto)}
-          >
-            Produto
-            <span>{produtoAberto ? "Fechar" : "Abrir"}</span>
+    <Modal titulo="Guardar" onFechar={onFechar}>
+      <div className="chips" role="tablist" aria-label="O que guardar">
+        {(
+          [
+            ["item", "Item"],
+            ["item-imposto", "Imposto do item"],
+            ["empresa", "Imposto da empresa"],
+          ] as const
+        ).map(([id, rotulo]) => (
+          <button key={id} type="button" role="tab" className={parte === id ? "chip ativo" : "chip"} aria-selected={parte === id} onClick={() => setParte(id)}>
+            {rotulo}
           </button>
-          {produtoAberto ? (
-            <>
-              <Campo label="Nome do produto" value={nome} onChange={setNome} inputMode="text" />
-              <Campo label="Custo" value={custo} onChange={setCusto} hint="Custo unitário, já com a embalagem dele." />
-            </>
-          ) : null}
-        </section>
-        <section className={impostoAberto ? "guardar-secao aberta" : "guardar-secao"}>
-          <button
-            type="button"
-            className="guardar-aba"
-            aria-expanded={impostoAberto}
-            onClick={() => setImpostoAberto((aberto) => !aberto)}
-          >
-            Imposto
-            <span>{impostoAberto ? "Fechar" : "Abrir"}</span>
-          </button>
-          {impostoAberto ? (
-            <ImpostoCampos
-              valor={imposto}
-              presets={presets}
-              notaNaTemu={notaNaTemu}
-              onChange={(parcial) => setImposto((atual) => ({ ...atual, ...parcial }))}
-              onSalvarLista={() => {
-                const id = onSalvarLista(imposto);
-                if (id) setImposto((atual) => ({ ...atual, presetId: id }));
-              }}
-            />
-          ) : null}
-        </section>
+        ))}
+      </div>
+      <div className="painel-troca" key={parte}>
+        {parte === "item" ? (
+          <>
+            <Campo label="Nome do produto" value={nome} onChange={setNome} inputMode="text" />
+            <Campo label="Custo" value={custo} onChange={setCusto} hint="Custo unitário, já com a embalagem dele." />
+          </>
+        ) : null}
+        {parte === "item-imposto" ? (
+          <ImpostoItem
+            valor={imposto}
+            aliquota={aliquotaItem}
+            notaNaTemu={notaNaTemu}
+            onAliquota={setAliquotaItem}
+            onChange={(parcial) => setImposto((atual) => ({ ...atual, ...parcial }))}
+          />
+        ) : null}
+        {parte === "empresa" ? (
+          <ImpostoEmpresa
+            valor={imposto}
+            aliquota={aliquotaEmpresa}
+            presets={presets}
+            onAliquota={(valor) => {
+              setAliquotaEmpresa(valor);
+              setAliquotaItem((atual) => (atual === aliquotaEmpresa ? valor : atual));
+            }}
+            onChange={(parcial) => setImposto((atual) => ({ ...atual, ...parcial }))}
+            onSalvarLista={() => {
+              const id = onSalvarLista({ ...imposto, aliquota: aliquotaEmpresa });
+              if (id) setImposto((atual) => ({ ...atual, presetId: id }));
+            }}
+          />
+        ) : null}
       </div>
       {erro ? <p className="nota">{erro}</p> : null}
       <div className="linha-acoes modal-acoes">

@@ -79,6 +79,7 @@ export function Custo({
   onChange,
   onSalvar,
   onUsar,
+  abaPedido,
   onAba,
   onEscolher,
   onGuardar,
@@ -87,6 +88,7 @@ export function Custo({
   onChange: (rascunho: RascunhoCusto) => void;
   onSalvar: (produto: Produto) => void;
   onUsar: (produto: Produto) => void;
+  abaPedido: Aba;
   onAba: (aba: Aba) => void;
   onEscolher: () => void;
   onGuardar?: () => void;
@@ -116,7 +118,9 @@ export function Custo({
           </button>
         </div>
         <p className="intro">O preenchimento é por unidade. A perda ajusta os custos antes da embalagem.</p>
-        <Abas aba="custo" onChange={onAba} />
+        <div data-tour="modos">
+          <Abas aba={abaPedido} onChange={onAba} />
+        </div>
         <Campo label="Nome do produto" value={rascunho.nome} onChange={(nome) => onChange({ ...rascunho, nome })} inputMode="text" />
         <div className="opcoes" role="group" aria-label="Composição do custo">
           <Opcao ativo={rascunho.modo === "fabricacao"} onClick={() => onChange({ ...rascunho, modo: "fabricacao" })}>

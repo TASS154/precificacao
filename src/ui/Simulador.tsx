@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { FONTES } from "../domain/defaults";
 import { calcularPrecoIdeal, cotar } from "../domain/engine";
-import { impostoDaEdicao, impostoDiverge } from "../domain/imposto";
+import { impostoDiverge } from "../domain/imposto";
 import { MARKETPLACES } from "../domain/types";
-import type { Cotacao, Despesa, Formulario, Meta, Preferencias, Produto, ResultadoIdeal } from "../domain/types";
+import type { Cotacao, Despesa, Formulario, Meta, Produto, ResultadoIdeal } from "../domain/types";
 import { Abas, GuardarFixo, type Aba } from "./Abas";
 import { Campo, CampoNumero, Check, Opcao } from "./Campo";
-import { ImpostoCampos } from "./ImpostoCampos";
 import { ListaMotivos, ResultadoIdealPainel, ResultadoLucroPainel } from "./Resultado";
 import { sincronizarMetas, resolver } from "./resolve";
 
@@ -25,24 +24,22 @@ const BASES: { id: Despesa["base"]; nome: string }[] = [
 
 export function Simulador({
   modo,
+  abaPedido,
   formulario,
   onChange,
-  preferencias,
   produtoAtual,
   versao,
-  onSalvarImposto,
   onSalvarSimulacao,
   onAba,
   onEscolher,
   onGuardar,
 }: {
   modo: "ideal" | "lucro";
+  abaPedido: Aba;
   formulario: Formulario;
   onChange: (updater: (form: Formulario) => Formulario) => void;
-  preferencias: Preferencias;
   produtoAtual: Produto | null;
   versao: number;
-  onSalvarImposto: () => void;
   onSalvarSimulacao: (nome: string, calculadora: "ideal" | "lucro", resumo: Cotacao) => void;
   onAba: (aba: Aba) => void;
   onEscolher: () => void;
@@ -137,7 +134,9 @@ export function Simulador({
               ? "Informe o custo e a meta. O aplicativo devolve o preço necessário neste marketplace."
               : "Informe o preço do anúncio e veja o que sobra depois das taxas."}
           </p>
-          <Abas aba={modo} onChange={onAba} />
+          <div data-tour="modos">
+            <Abas aba={abaPedido} onChange={onAba} />
+          </div>
         </section>
 
         {modo === "lucro" ? (
@@ -157,7 +156,7 @@ export function Simulador({
               Escolher
             </button>
           </div>
-          <div className="chips mercados" role="radiogroup" aria-label="Marketplace">
+          <div className="chips mercados" role="radiogroup" aria-label="Marketplace" data-tour="mercados">
             {MARKETPLACES.map((item) => (
               <button
                 key={item.id}
@@ -171,40 +170,21 @@ export function Simulador({
               </button>
             ))}
           </div>
-          <div className="dupla">
+          <div className="dupla" data-tour="custo">
             <Campo label="Custo unitário" value={formulario.custoUnitario} onChange={(custoUnitario) => patch({ custoUnitario })} hint="Uma unidade, já com a embalagem dela." />
             <Campo label="Quantidade do kit" value={formulario.quantidade} onChange={(quantidade) => patch({ quantidade })} inputMode="numeric" hint="Peças internas. A tarifa continua sendo de um item." />
           </div>
           <Campo label="Embalagem extra do kit" value={formulario.embalagemKit} onChange={(embalagemKit) => patch({ embalagemKit })} hint="Só o gasto a mais do conjunto. Vazio significa zero." />
           {custoDiferente ? <p className="nota">Custo ajustado só nesta simulação. O cadastro do produto permanece como estava.</p> : null}
-        </section>
-
-        <Regras formulario={formulario} onChange={onChange} />
-
-        <section className="bloco">
-          <h3>Imposto</h3>
-          <p className="intro">A lista guarda o imposto da empresa. O produto salvo leva esse imposto, e a simulação pode ajustar sem mudar o cadastro.</p>
+          <p className="apoio">
+            {`Imposto em uso: ${formulario.impostoNome || "Sem nome"} · ${formulario.impostoAliquota || "0"}% ${formulario.impostoBase === "nota" ? "sobre a nota" : "sobre a venda"}. Nome, CNPJ, alíquota e base ficam no +.`}
+          </p>
           {impostoDiverge(formulario, produtoAtual) ? (
             <p className="nota">Imposto ajustado só nesta simulação. O cadastro do produto permanece como estava.</p>
           ) : null}
-          <ImpostoCampos
-            valor={impostoDaEdicao(formulario)}
-            presets={preferencias.presetsImposto}
-            notaNaTemu={formulario.marketplace === "temu"}
-            onSalvarLista={onSalvarImposto}
-            onChange={(parcial) =>
-              patch({
-                ...(parcial.presetId !== undefined ? { impostoPresetId: parcial.presetId } : {}),
-                ...(parcial.nome !== undefined ? { impostoNome: parcial.nome } : {}),
-                ...(parcial.cnpj !== undefined ? { impostoCnpj: parcial.cnpj } : {}),
-                ...(parcial.aliquota !== undefined ? { impostoAliquota: parcial.aliquota } : {}),
-                ...(parcial.base !== undefined ? { impostoBase: parcial.base } : {}),
-                ...(parcial.valorNota !== undefined ? { valorNota: parcial.valorNota } : {}),
-                ...(parcial.extras !== undefined ? { impostosExtras: parcial.extras } : {}),
-              })
-            }
-          />
         </section>
+
+        <Regras formulario={formulario} onChange={onChange} />
 
         <section className="bloco">
           <h3>{modo === "ideal" ? "Meta" : "Meta, se quiser comparar"}</h3>
@@ -255,7 +235,7 @@ export function Simulador({
       {onGuardar ? <GuardarFixo onGuardar={onGuardar} /> : null}
       </div>
 
-      <div className="resultado-coluna" ref={ancora}>
+      <div className="resultado-coluna" ref={ancora} data-tour="resultado">
         {desatualizado ? <p className="nota">Os dados mudaram. Calcule de novo para atualizar o resultado.</p> : null}
         {painel.tipo === "vazio" ? (
           <section className="resultado espera">
