@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { FONTES } from "../domain/defaults";
 import { calcularPrecoIdeal, cotar } from "../domain/engine";
+import { impostoDaEdicao, impostoDiverge } from "../domain/imposto";
 import { MARKETPLACES } from "../domain/types";
-import type { Cotacao, Despesa, Formulario, Meta, Preferencias, ResultadoIdeal } from "../domain/types";
+import type { Cotacao, Despesa, Formulario, Meta, Preferencias, Produto, ResultadoIdeal } from "../domain/types";
 import { Abas, GuardarFixo, type Aba } from "./Abas";
 import { Campo, CampoNumero, Check, Opcao } from "./Campo";
+import { ImpostoCampos } from "./ImpostoCampos";
 import { ListaMotivos, ResultadoIdealPainel, ResultadoLucroPainel } from "./Resultado";
 import { sincronizarMetas, resolver } from "./resolve";
 
@@ -26,7 +28,9 @@ export function Simulador({
   formulario,
   onChange,
   preferencias,
+  produtoAtual,
   versao,
+  onSalvarImposto,
   onSalvarSimulacao,
   onAba,
   onEscolher,
@@ -36,7 +40,9 @@ export function Simulador({
   formulario: Formulario;
   onChange: (updater: (form: Formulario) => Formulario) => void;
   preferencias: Preferencias;
+  produtoAtual: Produto | null;
   versao: number;
+  onSalvarImposto: () => void;
   onSalvarSimulacao: (nome: string, calculadora: "ideal" | "lucro", resumo: Cotacao) => void;
   onAba: (aba: Aba) => void;
   onEscolher: () => void;
@@ -176,74 +182,28 @@ export function Simulador({
         <Regras formulario={formulario} onChange={onChange} />
 
         <section className="bloco">
-          <div className="cabeca-secao">
-            <h3>Imposto</h3>
-            <button
-              type="button"
-              className="secundario"
-              onClick={() =>
-                patch({
-                  impostosExtras: [...(formulario.impostosExtras ?? []), { id: crypto.randomUUID(), nome: "", aliquota: "" }],
-                })
-              }
-            >
-              Adicionar imposto
-            </button>
-          </div>
-          <div className="dupla">
-            <Campo label="Nome" value={formulario.impostoNome} onChange={(impostoNome) => patch({ impostoNome })} inputMode="text" />
-            <Campo label="Alíquota (%)" value={formulario.impostoAliquota} onChange={(impostoAliquota) => patch({ impostoAliquota })} hint="Incide sobre a venda, não sobre o repasse." />
-          </div>
-          <label className="campo">
-            <span className="rotulo">Alíquotas salvas</span>
-            <select
-              value={preferencias.presetsImposto.find((item) => item.nome === formulario.impostoNome)?.id ?? ""}
-              onChange={(evento) => {
-                const preset = preferencias.presetsImposto.find((item) => item.id === evento.target.value);
-                if (!preset) return;
-                patch({ impostoNome: preset.nome, impostoAliquota: String(preset.aliquota).replace(".", ",") });
-              }}
-            >
-              <option value="">Escolher</option>
-              {preferencias.presetsImposto.map((preset) => (
-                <option key={preset.id} value={preset.id}>
-                  {preset.nome}
-                </option>
-              ))}
-            </select>
-          </label>
-          {(formulario.impostosExtras ?? []).map((item) => (
-            <div className="despesa" key={item.id}>
-              <div className="dupla">
-                <Campo
-                  label="Nome"
-                  value={item.nome}
-                  inputMode="text"
-                  onChange={(nome) =>
-                    patch({
-                      impostosExtras: formulario.impostosExtras.map((atual) => (atual.id === item.id ? { ...atual, nome } : atual)),
-                    })
-                  }
-                />
-                <Campo
-                  label="Alíquota (%)"
-                  value={item.aliquota}
-                  onChange={(aliquota) =>
-                    patch({
-                      impostosExtras: formulario.impostosExtras.map((atual) => (atual.id === item.id ? { ...atual, aliquota } : atual)),
-                    })
-                  }
-                />
-              </div>
-              <button
-                type="button"
-                className="texto"
-                onClick={() => patch({ impostosExtras: formulario.impostosExtras.filter((atual) => atual.id !== item.id) })}
-              >
-                Remover
-              </button>
-            </div>
-          ))}
+          <h3>Imposto</h3>
+          <p className="intro">A lista guarda o imposto da empresa. O produto salvo leva esse imposto, e a simulação pode ajustar sem mudar o cadastro.</p>
+          {impostoDiverge(formulario, produtoAtual) ? (
+            <p className="nota">Imposto ajustado só nesta simulação. O cadastro do produto permanece como estava.</p>
+          ) : null}
+          <ImpostoCampos
+            valor={impostoDaEdicao(formulario)}
+            presets={preferencias.presetsImposto}
+            notaNaTemu={formulario.marketplace === "temu"}
+            onSalvarLista={onSalvarImposto}
+            onChange={(parcial) =>
+              patch({
+                ...(parcial.presetId !== undefined ? { impostoPresetId: parcial.presetId } : {}),
+                ...(parcial.nome !== undefined ? { impostoNome: parcial.nome } : {}),
+                ...(parcial.cnpj !== undefined ? { impostoCnpj: parcial.cnpj } : {}),
+                ...(parcial.aliquota !== undefined ? { impostoAliquota: parcial.aliquota } : {}),
+                ...(parcial.base !== undefined ? { impostoBase: parcial.base } : {}),
+                ...(parcial.valorNota !== undefined ? { valorNota: parcial.valorNota } : {}),
+                ...(parcial.extras !== undefined ? { impostosExtras: parcial.extras } : {}),
+              })
+            }
+          />
         </section>
 
         <section className="bloco">

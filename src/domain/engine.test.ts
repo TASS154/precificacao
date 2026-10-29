@@ -80,6 +80,21 @@ describe("parâmetros de 27/10/2026", () => {
     expect(cotacao.lucro).toBe(66);
   });
 
+  it("calcula o imposto sobre a nota quando a base do produto é a nota", () => {
+    const cotacao = cotar(
+      entradaBase({
+        marketplace: "shopee",
+        precoEfetivo: 100,
+        precoAnuncio: 100,
+        impostoBase: "nota",
+        valorNota: 80,
+      }),
+    );
+    expect(cotacao.ok).toBe(true);
+    expect(cotacao.imposto).toBe(7.2);
+    expect(linha("comissao", cotacao)).toBe(14);
+  });
+
   it("calcula a Temu com comissão zero e imposto sobre a nota", () => {
     const base = entradaBase({ marketplace: "temu", precoEfetivo: 100, precoAnuncio: 100 });
     const cotacao = cotar({

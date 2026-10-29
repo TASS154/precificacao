@@ -99,6 +99,8 @@ export interface EntradaResolvida extends Configs {
   quantidade: number;
   embalagemKit: number;
   impostoAliquota: number;
+  impostoBase: BaseTributavel;
+  valorNota: number | null;
   impostosExtras: { id: string; nome: string; aliquota: number }[];
   despesas: Despesa[];
 }
@@ -165,8 +167,13 @@ export interface Produto {
   perda: number;
   embalagem: number;
   custoUnitario: number;
+  impostoPresetId?: string;
   impostoNome?: string;
+  impostoCnpj?: string;
   impostoAliquota?: number;
+  impostoBase?: BaseTributavel;
+  valorNota?: number;
+  impostosExtras?: { id: string; nome: string; aliquota: number }[];
   atualizadoEm: string;
 }
 
@@ -187,10 +194,14 @@ export interface SimulacaoSalva {
   };
 }
 
+export type BaseTributavel = "venda" | "nota";
+
 export interface PresetImposto {
   id: string;
   nome: string;
+  cnpj: string;
   aliquota: number;
+  base: BaseTributavel;
 }
 
 export interface ImpostoExtra {
@@ -214,8 +225,12 @@ export interface Formulario {
   metaMargem: string;
   metaRetorno: string;
   referencia: MetaTipo;
+  impostoPresetId: string | null;
   impostoNome: string;
+  impostoCnpj: string;
   impostoAliquota: string;
+  impostoBase: BaseTributavel;
+  valorNota: string;
   impostosExtras: ImpostoExtra[];
   despesas: Despesa[];
   configs: Configs;
@@ -224,7 +239,9 @@ export interface Formulario {
 export interface Preferencias {
   configs: Configs;
   impostoNome: string;
+  impostoCnpj: string;
   impostoAliquota: string;
+  impostoBase: BaseTributavel;
   presetsImposto: PresetImposto[];
 }
 

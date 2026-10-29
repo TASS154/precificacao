@@ -1,4 +1,5 @@
 import { formularioPadrao, preferenciasPadrao } from "./domain/defaults";
+import { normalizarPreset } from "./domain/imposto";
 import type { BancoLocal, Configs, Formulario, Preferencias } from "./domain/types";
 
 const CHAVE = "precificar.v1";
@@ -22,6 +23,10 @@ export function formularioCompleto(parcial?: Partial<Formulario>): Formulario {
     ...parcial,
     despesas: parcial?.despesas ?? [],
     impostosExtras: parcial?.impostosExtras ?? [],
+    impostoPresetId: parcial?.impostoPresetId ?? base.impostoPresetId,
+    impostoCnpj: parcial?.impostoCnpj ?? base.impostoCnpj,
+    impostoBase: parcial?.impostoBase === "nota" ? "nota" : "venda",
+    valorNota: parcial?.valorNota ?? base.valorNota,
     configs: configsCompletas(parcial?.configs),
   };
 }
@@ -31,7 +36,11 @@ export function preferenciasCompletas(parcial?: Partial<Preferencias>): Preferen
   return {
     ...base,
     ...parcial,
-    presetsImposto: parcial?.presetsImposto?.length ? parcial.presetsImposto : base.presetsImposto,
+    impostoCnpj: parcial?.impostoCnpj ?? base.impostoCnpj,
+    impostoBase: parcial?.impostoBase === "nota" ? "nota" : "venda",
+    presetsImposto: (parcial?.presetsImposto?.length ? parcial.presetsImposto : base.presetsImposto).map((item) =>
+      normalizarPreset(item),
+    ),
     configs: configsCompletas(parcial?.configs),
   };
 }

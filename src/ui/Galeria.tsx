@@ -1,8 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { MARKETPLACES } from "../domain/types";
+import { cnpjCompleto, mascaraCnpj, type ImpostoEdicao } from "../domain/imposto";
 import { formatBRL, formatPercent, parseNumero } from "../domain/money";
-import type { Produto, SimulacaoSalva } from "../domain/types";
+import type { PresetImposto, Produto, SimulacaoSalva } from "../domain/types";
 import { Campo } from "./Campo";
+import { ImpostoCampos } from "./ImpostoCampos";
 
 function Modal({
   titulo,
@@ -47,7 +49,10 @@ function Modal({
 function rotuloImposto(produto: Produto): string {
   if (produto.impostoAliquota == null && !produto.impostoNome) return "Sem imposto";
   const percentual = formatPercent(produto.impostoAliquota ?? 0);
-  return produto.impostoNome ? `${produto.impostoNome} · ${percentual}` : percentual;
+  const base = produto.impostoBase === "nota" ? "sobre a nota" : "sobre a venda";
+  const nome = produto.impostoNome ? `${produto.impostoNome} · ${percentual}` : percentual;
+  const cnpj = produto.impostoCnpj ? ` · ${mascaraCnpj(produto.impostoCnpj)}` : "";
+  return `${nome} ${base}${cnpj}`;
 }
 
 export function Galeria({
@@ -165,24 +170,30 @@ export function Galeria({
 
 export function GuardarProduto({
   inicial,
+  presets,
+  notaNaTemu,
   onFechar,
   onGuardar,
+  onSalvarLista,
 }: {
-  inicial: { nome: string; custo: string; impostoNome: string; impostoAliquota: string };
+  inicial: { nome: string; custo: string; imposto: ImpostoEdicao };
+  presets: PresetImposto[];
+  notaNaTemu: boolean;
   onFechar: () => void;
-  onGuardar: (dados: { nome: string; custo: number; impostoNome: string; impostoAliquota: number }) => void;
+  onGuardar: (dados: { nome: string; custo: number; imposto: ImpostoEdicao }) => void;
+  onSalvarLista: (imposto: ImpostoEdicao) => string | null;
 }) {
   const [nome, setNome] = useState(inicial.nome);
   const [custo, setCusto] = useState(inicial.custo);
-  const [impostoNome, setImpostoNome] = useState(inicial.impostoNome);
-  const [aliquota, setAliquota] = useState(inicial.impostoAliquota);
+  const [imposto, setImposto] = useState(inicial.imposto);
   const [erro, setErro] = useState("");
   const [produtoAberto, setProdutoAberto] = useState(true);
   const [impostoAberto, setImpostoAberto] = useState(true);
 
   function confirmar() {
     const custoNumero = parseNumero(custo);
-    const aliquotaNumero = parseNumero(aliquota);
+    const aliquotaNumero = parseNumero(imposto.aliquota);
+    const nota = parseNumero(imposto.valorNota);
     if (!nome.trim()) {
       setProdutoAberto(true);
       setErro("Dê um nome ao produto.");
@@ -193,22 +204,32 @@ export function GuardarProduto({
       setErro("Informe o custo do produto.");
       return;
     }
-    if (aliquotaNumero == null || aliquotaNumero < 0) {
+    if (aliquotaNumero == null || aliquotaNumero < 0 || aliquotaNumero >= 100) {
       setImpostoAberto(true);
       setErro("Informe a alíquota do imposto. Use 0 se não houver.");
       return;
     }
-    onGuardar({
-      nome: nome.trim(),
-      custo: custoNumero,
-      impostoNome: impostoNome.trim(),
-      impostoAliquota: aliquotaNumero,
-    });
+    if (!cnpjCompleto(imposto.cnpj)) {
+      setImpostoAberto(true);
+      setErro("O CNPJ precisa ter 14 dígitos.");
+      return;
+    }
+    if (imposto.base === "nota" && !notaNaTemu && (nota == null || nota < 0)) {
+      setImpostoAberto(true);
+      setErro("Informe o valor da nota fiscal. A base tributável deste imposto é a nota.");
+      return;
+    }
+    if (imposto.extras.some((item) => parseNumero(item.aliquota) == null)) {
+      setImpostoAberto(true);
+      setErro("Informe a alíquota de cada imposto extra.");
+      return;
+    }
+    onGuardar({ nome: nome.trim(), custo: custoNumero, imposto });
   }
 
   return (
     <Modal titulo="Guardar produto" onFechar={onFechar} estreito>
-      <p className="intro">O item fica salvo com este custo e com o imposto, nome e percentual.</p>
+      <p className="intro">O item fica salvo com este custo e com o imposto da empresa: nome, CNPJ, alíquota e base.</p>
       <div className="guardar-secoes">
         <section className={produtoAberto ? "guardar-secao aberta" : "guardar-secao"}>
           <button
@@ -238,10 +259,16 @@ export function GuardarProduto({
             <span>{impostoAberto ? "Fechar" : "Abrir"}</span>
           </button>
           {impostoAberto ? (
-            <div className="dupla">
-              <Campo label="Nome do imposto" value={impostoNome} onChange={setImpostoNome} inputMode="text" />
-              <Campo label="Alíquota (%)" value={aliquota} onChange={setAliquota} />
-            </div>
+            <ImpostoCampos
+              valor={imposto}
+              presets={presets}
+              notaNaTemu={notaNaTemu}
+              onChange={(parcial) => setImposto((atual) => ({ ...atual, ...parcial }))}
+              onSalvarLista={() => {
+                const id = onSalvarLista(imposto);
+                if (id) setImposto((atual) => ({ ...atual, presetId: id }));
+              }}
+            />
           ) : null}
         </section>
       </div>

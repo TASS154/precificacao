@@ -39,6 +39,8 @@ export function entradaBase(parcial: Partial<EntradaResolvida> & Pick<EntradaRes
     quantidade: 1,
     embalagemKit: 0,
     impostoAliquota: 9,
+    impostoBase: "venda",
+    valorNota: null,
     impostosExtras: [],
     despesas: [],
     ...configs,
@@ -494,7 +496,19 @@ function calcularBruto(entrada: EntradaResolvida): Bruto & { avisoFaixa?: AvisoF
     faixa = taxas.faixa;
   }
 
-  const impostoBase = baseImposto ?? precoEfetivo;
+  let impostoBase = precoEfetivo;
+  let obsImposto = "Sobre o preço efetivo, não sobre o repasse";
+  if (entrada.impostoBase === "nota" && entrada.marketplace !== "temu") {
+    if (entrada.valorNota == null || entrada.valorNota < 0) {
+      bloqueios.push("Informe o valor da nota fiscal. A base tributável deste imposto é a nota.");
+    } else {
+      impostoBase = entrada.valorNota;
+      obsImposto = "Sobre o valor da nota, não sobre o repasse";
+    }
+  } else if (baseImposto != null) {
+    impostoBase = baseImposto;
+    obsImposto = "Sobre o valor da nota, não sobre o repasse";
+  }
   linhas.push(
     linha(
       "imposto",
@@ -502,7 +516,7 @@ function calcularBruto(entrada: EntradaResolvida): Bruto & { avisoFaixa?: AvisoF
       (impostoBase * entrada.impostoAliquota) / 100,
       "imposto",
       false,
-      baseImposto != null ? "Sobre o valor da nota" : "Sobre o preço efetivo, não sobre o repasse",
+      obsImposto,
     ),
   );
   for (const extra of entrada.impostosExtras ?? []) {
@@ -513,7 +527,7 @@ function calcularBruto(entrada: EntradaResolvida): Bruto & { avisoFaixa?: AvisoF
         (impostoBase * extra.aliquota) / 100,
         "imposto",
         false,
-        baseImposto != null ? "Sobre o valor da nota" : "Sobre o preço efetivo, não sobre o repasse",
+        obsImposto,
       ),
     );
   }

@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import type { BancoLocal, Cotacao, Formulario, Produto, SimulacaoSalva } from "../domain/types";
+import {
+  aplicarImpostoNoProduto,
+  digitosCnpj,
+  extrasNumericos,
+  formularioDoProduto,
+  impostoDaEdicao,
+  preferenciaDoImposto,
+  type ImpostoEdicao,
+} from "../domain/imposto";
+import type { BancoLocal, Cotacao, Formulario, Preferencias, PresetImposto, Produto, SimulacaoSalva } from "../domain/types";
 import { parseNumero } from "../domain/money";
 import { carregarNuvem, mesclarBancos, salvarNuvem } from "../nuvem";
 import { carregarBanco, formularioCompleto, persistirBanco } from "../storage";
@@ -17,7 +26,7 @@ export function App() {
   const [avisoSalvo, setAvisoSalvo] = useState("");
   const [galeriaAberta, setGaleriaAberta] = useState(false);
   const [guardarAberto, setGuardarAberto] = useState(false);
-  const [guardarInicial, setGuardarInicial] = useState({ nome: "", custo: "", impostoNome: "", impostoAliquota: "" });
+  const [guardarInicial, setGuardarInicial] = useState({ nome: "", custo: "", imposto: impostoDaEdicao({ impostoPresetId: null, impostoNome: "", impostoCnpj: "", impostoAliquota: "", impostoBase: "venda" as const, valorNota: "", impostosExtras: [] }) });
   const [nuvemPronta, setNuvemPronta] = useState(false);
   const bancoRef = useRef(banco);
   bancoRef.current = banco;
@@ -59,31 +68,58 @@ export function App() {
 
   function usarProduto(produto: Produto) {
     patchForm((form) => ({
-      ...form,
-      produtoId: produto.id,
-      nomeProduto: produto.nome,
+      ...formularioDoProduto(form, produto),
       custoOrigem: produto.custoUnitario,
       custoUnitario: textoNumero(produto.custoUnitario),
-      ...(typeof produto.impostoAliquota === "number"
-        ? {
-            impostoNome: produto.impostoNome ?? "",
-            impostoAliquota: String(produto.impostoAliquota).replace(".", ","),
-          }
-        : {}),
     }));
     setRascunho(rascunhoDoProduto(produto));
   }
 
+  function presetDaEdicao(imposto: ImpostoEdicao, preferencias: Preferencias): { preset: PresetImposto; preferencias: Preferencias } | null {
+    const aliquota = parseNumero(imposto.aliquota);
+    if (!imposto.nome.trim() || aliquota == null || aliquota < 0 || aliquota >= 100) return null;
+    const existente = preferencias.presetsImposto.find(
+      (item) => item.id === imposto.presetId || item.nome.trim().toLocaleLowerCase("pt-BR") === imposto.nome.trim().toLocaleLowerCase("pt-BR"),
+    );
+    const preset: PresetImposto = {
+      id: existente?.id ?? imposto.presetId ?? crypto.randomUUID(),
+      nome: imposto.nome.trim(),
+      cnpj: digitosCnpj(imposto.cnpj),
+      aliquota,
+      base: imposto.base,
+    };
+    return { preset, preferencias: preferenciaDoImposto(preferencias, preset) };
+  }
+
+  function salvarLista(imposto: ImpostoEdicao): string | null {
+    const montado = presetDaEdicao(imposto, banco.preferencias);
+    if (!montado) {
+      setAvisoSalvo("Dê um nome e uma alíquota para salvar o imposto na lista.");
+      return null;
+    }
+    setBanco((atual) => ({ ...atual, preferencias: preferenciaDoImposto(atual.preferencias, montado.preset) }));
+    patchForm((form) => ({ ...form, impostoPresetId: montado.preset.id }));
+    setAvisoSalvo("Imposto salvo na lista.");
+    return montado.preset.id;
+  }
+
   function salvarProduto(produto: Produto) {
     setBanco((atual) => {
-      const aliquota = parseNumero(atual.formulario.impostoAliquota);
-      const completo: Produto = {
-        ...produto,
-        impostoNome: produto.impostoNome ?? atual.formulario.impostoNome,
-        impostoAliquota: produto.impostoAliquota ?? (aliquota == null ? undefined : aliquota),
-      };
+      const gravado = presetDaEdicao(impostoDaEdicao(atual.formulario), atual.preferencias);
+      const completo = gravado
+        ? aplicarImpostoNoProduto(produto, {
+            presetId: produto.impostoPresetId ?? gravado.preset.id,
+            nome: produto.impostoNome ?? gravado.preset.nome,
+            cnpj: produto.impostoCnpj ?? gravado.preset.cnpj,
+            aliquota: produto.impostoAliquota ?? gravado.preset.aliquota,
+            base: produto.impostoBase ?? gravado.preset.base,
+            valorNota: produto.valorNota ?? parseNumero(atual.formulario.valorNota),
+            extras: produto.impostosExtras ?? extrasNumericos(atual.formulario.impostosExtras, parseNumero) ?? [],
+          })
+        : produto;
       return {
         ...atual,
+        preferencias: gravado?.preferencias ?? atual.preferencias,
         produtos: atual.produtos.some((item) => item.id === completo.id)
           ? atual.produtos.map((item) => (item.id === completo.id ? completo : item))
           : [completo, ...atual.produtos],
@@ -91,7 +127,7 @@ export function App() {
     });
   }
 
-  function produtoSimples(id: string, nome: string, custo: number, impostoNome: string, impostoAliquota: number): Produto {
+  function produtoSimples(id: string, nome: string, custo: number): Produto {
     return {
       id,
       nome,
@@ -102,52 +138,53 @@ export function App() {
       perda: 0,
       embalagem: 0,
       custoUnitario: custo,
-      impostoNome,
-      impostoAliquota,
       atualizadoEm: new Date().toISOString(),
     };
   }
 
   function abrirGuardar() {
     const previa = previaDoRascunho(rascunho);
-    setGuardarInicial(
-      aba === "custo"
-        ? {
-            nome: rascunho.nome,
-            custo: previa.ok ? textoNumero(previa.unitario) : "",
-            impostoNome: banco.formulario.impostoNome,
-            impostoAliquota: banco.formulario.impostoAliquota,
-          }
-        : {
-            nome: banco.formulario.nomeProduto,
-            custo: banco.formulario.custoUnitario,
-            impostoNome: banco.formulario.impostoNome,
-            impostoAliquota: banco.formulario.impostoAliquota,
-          },
-    );
+    setGuardarInicial({
+      nome: aba === "custo" ? rascunho.nome : banco.formulario.nomeProduto,
+      custo: aba === "custo" ? (previa.ok ? textoNumero(previa.unitario) : "") : banco.formulario.custoUnitario,
+      imposto: impostoDaEdicao(banco.formulario),
+    });
     setGuardarAberto(true);
   }
 
-  function guardar(dados: { nome: string; custo: number; impostoNome: string; impostoAliquota: number }) {
+  function guardar(dados: { nome: string; custo: number; imposto: ImpostoEdicao }) {
+    const extras = extrasNumericos(dados.imposto.extras, parseNumero);
+    const aliquota = parseNumero(dados.imposto.aliquota);
+    if (extras == null || aliquota == null) return;
     const idAtual = aba === "custo" ? rascunho.id : banco.formulario.produtoId;
     const existente = banco.produtos.find((item) => item.id === idAtual) ?? null;
     const rascunhoNomeado = { ...rascunho, nome: dados.nome };
     const calculado = aba === "custo" ? produtoDoRascunho(rascunhoNomeado) : null;
     let produto: Produto;
     if (calculado?.ok && Math.abs(calculado.produto.custoUnitario - dados.custo) < 0.001) {
-      produto = { ...calculado.produto, impostoNome: dados.impostoNome, impostoAliquota: dados.impostoAliquota };
+      produto = calculado.produto;
     } else if (existente && Math.abs(existente.custoUnitario - dados.custo) < 0.001) {
-      produto = {
-        ...existente,
-        nome: dados.nome,
-        impostoNome: dados.impostoNome,
-        impostoAliquota: dados.impostoAliquota,
-        atualizadoEm: new Date().toISOString(),
-      };
+      produto = { ...existente, nome: dados.nome, atualizadoEm: new Date().toISOString() };
     } else {
-      produto = produtoSimples(existente?.id ?? rascunho.id ?? crypto.randomUUID(), dados.nome, dados.custo, dados.impostoNome, dados.impostoAliquota);
+      produto = produtoSimples(existente?.id ?? rascunho.id ?? crypto.randomUUID(), dados.nome, dados.custo);
     }
-    salvarProduto(produto);
+    const montado = presetDaEdicao(dados.imposto, banco.preferencias);
+    produto = aplicarImpostoNoProduto(produto, {
+      presetId: montado?.preset.id ?? dados.imposto.presetId,
+      nome: dados.imposto.nome,
+      cnpj: dados.imposto.cnpj,
+      aliquota,
+      base: dados.imposto.base,
+      valorNota: dados.imposto.base === "nota" ? parseNumero(dados.imposto.valorNota) : null,
+      extras,
+    });
+    setBanco((atual) => ({
+      ...atual,
+      preferencias: montado?.preferencias ?? atual.preferencias,
+      produtos: atual.produtos.some((item) => item.id === produto.id)
+        ? atual.produtos.map((item) => (item.id === produto.id ? produto : item))
+        : [produto, ...atual.produtos],
+    }));
     usarProduto(produto);
     setGuardarAberto(false);
     setAvisoSalvo("Produto guardado.");
@@ -184,7 +221,9 @@ export function App() {
             formulario={banco.formulario}
             onChange={patchForm}
             preferencias={banco.preferencias}
+            produtoAtual={banco.produtos.find((item) => item.id === banco.formulario.produtoId) ?? null}
             versao={versao}
+            onSalvarImposto={() => salvarLista(impostoDaEdicao(banco.formulario))}
             onSalvarSimulacao={salvarSimulacao}
             onAba={setAba}
             onEscolher={() => setGaleriaAberta(true)}
@@ -252,7 +291,14 @@ export function App() {
       ) : null}
 
       {guardarAberto ? (
-        <GuardarProduto inicial={guardarInicial} onFechar={() => setGuardarAberto(false)} onGuardar={guardar} />
+        <GuardarProduto
+          inicial={guardarInicial}
+          presets={banco.preferencias.presetsImposto}
+          notaNaTemu={banco.formulario.marketplace === "temu"}
+          onFechar={() => setGuardarAberto(false)}
+          onGuardar={guardar}
+          onSalvarLista={salvarLista}
+        />
       ) : null}
     </div>
   );

@@ -22,8 +22,13 @@ rules_version = '2';
 //   - perda: number (required, 0 até menos de 100)
 //   - embalagem: number (required, >= 0)
 //   - custoUnitario: number (required, >= 0)
+//   - impostoPresetId: string (optional, 1-80)
 //   - impostoNome: string (optional, max 80)
+//   - impostoCnpj: string (optional, até 14 dígitos)
 //   - impostoAliquota: number (optional, 0 até menos de 100)
+//   - impostoBase: string venda|nota (optional)
+//   - valorNota: number (optional, >= 0)
+//   - impostosExtras: list of {id, nome, aliquota number} (optional, max 10)
 //   - atualizadoEm: timestamp (required)
 //
 // Subcollection: precificacao/catalogo/simulacoes
@@ -226,7 +231,7 @@ service cloud.firestore {
 
     function formularioLeve(item) {
       return item is map
-        && item.keys().hasOnly(['marketplace', 'nomeProduto', 'produtoId', 'custoOrigem', 'custoUnitario', 'quantidade', 'embalagemKit', 'descontoLoja', 'descontoPlataforma', 'precoAnuncio', 'metaLucro', 'metaMargem', 'metaRetorno', 'referencia', 'impostoNome', 'impostoAliquota', 'impostosExtras', 'despesas', 'configs'])
+        && item.keys().hasOnly(['marketplace', 'nomeProduto', 'produtoId', 'custoOrigem', 'custoUnitario', 'quantidade', 'embalagemKit', 'descontoLoja', 'descontoPlataforma', 'precoAnuncio', 'metaLucro', 'metaMargem', 'metaRetorno', 'referencia', 'impostoPresetId', 'impostoNome', 'impostoCnpj', 'impostoAliquota', 'impostoBase', 'valorNota', 'impostosExtras', 'despesas', 'configs'])
         && item.marketplace in ['shopee', 'mercadolivre', 'tiktok', 'shein', 'temu', 'magalu']
         && texto(item.nomeProduto, 160)
         && (item.produtoId == null || texto(item.produtoId, 80))
@@ -241,8 +246,12 @@ service cloud.firestore {
         && texto(item.metaMargem, 20)
         && texto(item.metaRetorno, 20)
         && item.referencia in ['lucro', 'margem', 'retorno']
+        && (item.impostoPresetId == null || texto(item.impostoPresetId, 80))
         && texto(item.impostoNome, 80)
+        && texto(item.impostoCnpj, 14)
         && texto(item.impostoAliquota, 20)
+        && item.impostoBase in ['venda', 'nota']
+        && texto(item.valorNota, 40)
         && item.impostosExtras is list
         && item.impostosExtras.size() <= 10
         && item.despesas is list
@@ -253,7 +262,7 @@ service cloud.firestore {
 
     function formularioValido(item) {
       return item is map
-        && item.keys().hasOnly(['marketplace', 'nomeProduto', 'produtoId', 'custoOrigem', 'custoUnitario', 'quantidade', 'embalagemKit', 'descontoLoja', 'descontoPlataforma', 'precoAnuncio', 'metaLucro', 'metaMargem', 'metaRetorno', 'referencia', 'impostoNome', 'impostoAliquota', 'impostosExtras', 'despesas', 'configs'])
+        && item.keys().hasOnly(['marketplace', 'nomeProduto', 'produtoId', 'custoOrigem', 'custoUnitario', 'quantidade', 'embalagemKit', 'descontoLoja', 'descontoPlataforma', 'precoAnuncio', 'metaLucro', 'metaMargem', 'metaRetorno', 'referencia', 'impostoPresetId', 'impostoNome', 'impostoCnpj', 'impostoAliquota', 'impostoBase', 'valorNota', 'impostosExtras', 'despesas', 'configs'])
         && item.marketplace in ['shopee', 'mercadolivre', 'tiktok', 'shein', 'temu', 'magalu']
         && texto(item.nomeProduto, 160)
         && (item.produtoId == null || texto(item.produtoId, 80))
@@ -268,14 +277,18 @@ service cloud.firestore {
         && texto(item.metaMargem, 20)
         && texto(item.metaRetorno, 20)
         && item.referencia in ['lucro', 'margem', 'retorno']
+        && (item.impostoPresetId == null || texto(item.impostoPresetId, 80))
         && texto(item.impostoNome, 80)
+        && texto(item.impostoCnpj, 14)
         && texto(item.impostoAliquota, 20)
+        && item.impostoBase in ['venda', 'nota']
+        && texto(item.valorNota, 40)
         && listaImpostosValida(item.impostosExtras)
         && listaDespesasValida(item.despesas)
         && configsValidas(item.configs);
     }
 
-    function presetValido(item) {
+    function impostoNumeroValido(item) {
       return item is map
         && item.keys().hasOnly(['id', 'nome', 'aliquota'])
         && textoCheio(item.id, 80)
@@ -283,6 +296,33 @@ service cloud.firestore {
         && item.aliquota is number
         && item.aliquota >= 0
         && item.aliquota < 100;
+    }
+
+    function listaImpostosNumero(lista) {
+      return lista is list
+        && lista.size() <= 10
+        && (lista.size() < 1 || impostoNumeroValido(lista[0]))
+        && (lista.size() < 2 || impostoNumeroValido(lista[1]))
+        && (lista.size() < 3 || impostoNumeroValido(lista[2]))
+        && (lista.size() < 4 || impostoNumeroValido(lista[3]))
+        && (lista.size() < 5 || impostoNumeroValido(lista[4]))
+        && (lista.size() < 6 || impostoNumeroValido(lista[5]))
+        && (lista.size() < 7 || impostoNumeroValido(lista[6]))
+        && (lista.size() < 8 || impostoNumeroValido(lista[7]))
+        && (lista.size() < 9 || impostoNumeroValido(lista[8]))
+        && (lista.size() < 10 || impostoNumeroValido(lista[9]));
+    }
+
+    function presetValido(item) {
+      return item is map
+        && item.keys().hasOnly(['id', 'nome', 'cnpj', 'aliquota', 'base'])
+        && textoCheio(item.id, 80)
+        && texto(item.nome, 80)
+        && texto(item.cnpj, 14)
+        && item.aliquota is number
+        && item.aliquota >= 0
+        && item.aliquota < 100
+        && item.base in ['venda', 'nota'];
     }
 
     function listaPresetsValida(lista) {
@@ -298,11 +338,13 @@ service cloud.firestore {
 
     function preferenciasValidas(item) {
       return item is map
-        && item.keys().hasOnly(['configs', 'impostoNome', 'impostoAliquota', 'presetsImposto'])
+        && item.keys().hasOnly(['configs', 'impostoNome', 'impostoCnpj', 'impostoAliquota', 'impostoBase', 'presetsImposto'])
         && item.configs is map
         && item.configs.keys().hasOnly(['shopee', 'ml', 'tiktok', 'shein', 'temu', 'magalu'])
         && texto(item.impostoNome, 80)
+        && texto(item.impostoCnpj, 14)
         && texto(item.impostoAliquota, 20)
+        && item.impostoBase in ['venda', 'nota']
         && listaPresetsValida(item.presetsImposto);
     }
 
@@ -315,7 +357,7 @@ service cloud.firestore {
 
     function produtoValido(produtoId) {
       let data = request.resource.data;
-      return data.keys().hasOnly(['id', 'nome', 'modo', 'materiais', 'aquisicao', 'outros', 'perda', 'embalagem', 'custoUnitario', 'impostoNome', 'impostoAliquota', 'atualizadoEm'])
+      return data.keys().hasOnly(['id', 'nome', 'modo', 'materiais', 'aquisicao', 'outros', 'perda', 'embalagem', 'custoUnitario', 'impostoPresetId', 'impostoNome', 'impostoCnpj', 'impostoAliquota', 'impostoBase', 'valorNota', 'impostosExtras', 'atualizadoEm'])
         && data.id == produtoId
         && textoCheio(data.id, 80)
         && textoCheio(data.nome, 160)
@@ -328,8 +370,13 @@ service cloud.firestore {
         && data.perda < 100
         && naoNegativo(data.embalagem)
         && naoNegativo(data.custoUnitario)
+        && (!('impostoPresetId' in data) || textoCheio(data.impostoPresetId, 80))
         && (!('impostoNome' in data) || texto(data.impostoNome, 80))
+        && (!('impostoCnpj' in data) || texto(data.impostoCnpj, 14))
         && (!('impostoAliquota' in data) || (data.impostoAliquota is number && data.impostoAliquota >= 0 && data.impostoAliquota < 100))
+        && (!('impostoBase' in data) || data.impostoBase in ['venda', 'nota'])
+        && (!('valorNota' in data) || naoNegativo(data.valorNota))
+        && (!('impostosExtras' in data) || listaImpostosNumero(data.impostosExtras))
         && data.atualizadoEm == request.time;
     }
 

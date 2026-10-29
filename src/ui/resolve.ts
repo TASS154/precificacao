@@ -1,3 +1,4 @@
+import { cnpjCompleto } from "../domain/imposto";
 import { parseNumero, roundMoney, roundPercent } from "../domain/money";
 import type { Cotacao, EntradaResolvida, Formulario, Meta } from "../domain/types";
 
@@ -21,6 +22,7 @@ export function resolver(form: Formulario, modo: "ideal" | "lucro"): Resolvido {
   }
   const imposto = parseNumero(form.impostoAliquota);
   if (imposto == null) motivos.push("Informe a alíquota do imposto.");
+  if (!cnpjCompleto(form.impostoCnpj)) motivos.push("O CNPJ precisa ter 14 dígitos.");
   const impostosExtras = (form.impostosExtras ?? []).flatMap((item) => {
     const aliquota = parseNumero(item.aliquota);
     if (aliquota == null) {
@@ -48,6 +50,9 @@ export function resolver(form: Formulario, modo: "ideal" | "lucro"): Resolvido {
   if (imposto + impostosExtras.reduce((total, item) => total + item.aliquota, 0) >= 100) {
     return { motivos: ["A soma dos impostos precisa ficar abaixo de 100%."], meta };
   }
+  if (form.impostoBase === "nota" && form.marketplace !== "temu" && parseNumero(form.valorNota) == null) {
+    return { motivos: ["Informe o valor da nota fiscal. A base tributável deste imposto é a nota."], meta };
+  }
 
   const entrada: EntradaResolvida = {
     ...form.configs,
@@ -61,6 +66,8 @@ export function resolver(form: Formulario, modo: "ideal" | "lucro"): Resolvido {
     quantidade,
     embalagemKit: numeroOpcional(form.embalagemKit),
     impostoAliquota: imposto,
+    impostoBase: form.impostoBase,
+    valorNota: form.impostoBase === "nota" && form.marketplace !== "temu" ? parseNumero(form.valorNota) : null,
     impostosExtras,
     despesas: form.despesas.filter((item) => item.ativa),
   };
