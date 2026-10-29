@@ -1,11 +1,4 @@
 import {
-  GoogleAuthProvider,
-  onAuthStateChanged,
-  signInWithPopup,
-  signOut,
-  type User,
-} from "firebase/auth";
-import {
   collection,
   doc,
   getDoc,
@@ -18,9 +11,10 @@ import {
 } from "firebase/firestore";
 import type { BancoLocal, Produto, SimulacaoSalva } from "./domain/types";
 import { formularioCompleto, preferenciasCompletas } from "./storage";
-import { auth, db } from "./firebase";
+import { db } from "./firebase";
 
-const RAIZ = "precificacaoUsuarios";
+const COLECAO = "precificacao";
+const DOC = "catalogo";
 
 function limpo<T>(valor: T): T {
   return JSON.parse(JSON.stringify(valor)) as T;
@@ -44,19 +38,6 @@ function simulacaoDe(id: string, dados: DocumentData): SimulacaoSalva {
   return simulacao;
 }
 
-export function observarSessao(aoMudar: (usuario: User | null) => void) {
-  return onAuthStateChanged(auth, aoMudar);
-}
-
-export async function entrarComGoogle() {
-  const provedor = new GoogleAuthProvider();
-  await signInWithPopup(auth, provedor);
-}
-
-export async function sairDaConta() {
-  await signOut(auth);
-}
-
 export function mesclarBancos(local: BancoLocal, remoto: BancoLocal): BancoLocal {
   const produtos = [...remoto.produtos];
   for (const item of local.produtos) {
@@ -74,13 +55,13 @@ export function mesclarBancos(local: BancoLocal, remoto: BancoLocal): BancoLocal
   };
 }
 
-export async function carregarNuvem(uid: string): Promise<BancoLocal | null> {
-  const estado = await getDoc(doc(db, RAIZ, uid));
+export async function carregarNuvem(): Promise<BancoLocal | null> {
+  const estado = await getDoc(doc(db, COLECAO, DOC));
   if (!estado.exists()) return null;
   const dados = estado.data();
   const [produtos, simulacoes] = await Promise.all([
-    getDocs(collection(db, RAIZ, uid, "produtos")),
-    getDocs(collection(db, RAIZ, uid, "simulacoes")),
+    getDocs(collection(db, COLECAO, DOC, "produtos")),
+    getDocs(collection(db, COLECAO, DOC, "simulacoes")),
   ]);
   return {
     formulario: formularioCompleto(dados.formulario),
@@ -92,8 +73,8 @@ export async function carregarNuvem(uid: string): Promise<BancoLocal | null> {
   };
 }
 
-async function espelharColecao(uid: string, nome: "produtos" | "simulacoes", documentos: { id: string; dados: DocumentData }[]) {
-  const referencia = collection(db, RAIZ, uid, nome);
+async function espelharColecao(nome: "produtos" | "simulacoes", documentos: { id: string; dados: DocumentData }[]) {
+  const referencia = collection(db, COLECAO, DOC, nome);
   const atual = await getDocs(referencia);
   const ids = new Set(documentos.map((item) => item.id));
   const lote = writeBatch(db);
@@ -111,14 +92,13 @@ async function espelharColecao(uid: string, nome: "produtos" | "simulacoes", doc
   if (operacoes) await lote.commit();
 }
 
-export async function salvarNuvem(uid: string, banco: BancoLocal) {
-  await setDoc(doc(db, RAIZ, uid), {
+export async function salvarNuvem(banco: BancoLocal) {
+  await setDoc(doc(db, COLECAO, DOC), {
     formulario: limpo(banco.formulario),
     preferencias: limpo(banco.preferencias),
     atualizadoEm: serverTimestamp(),
   });
   await espelharColecao(
-    uid,
     "produtos",
     banco.produtos.map((produto) => {
       const { atualizadoEm: _ignorado, ...resto } = produto;
@@ -126,7 +106,6 @@ export async function salvarNuvem(uid: string, banco: BancoLocal) {
     }),
   );
   await espelharColecao(
-    uid,
     "simulacoes",
     banco.simulacoes.map((simulacao) => {
       const criada = new Date(simulacao.criadaEm);

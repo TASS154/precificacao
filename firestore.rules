@@ -3,14 +3,14 @@ rules_version = '2';
 // Assumed Data Model
 // ===============================================================
 //
-// Collection: precificacaoUsuarios
-// Document ID: Firebase Auth uid
+// Collection: precificacao
+// Document ID: catalogo (único, sem login)
 // Fields:
 //   - formulario: map (required) - calculadora atual
 //   - preferencias: map (required) - presets e configs padrão
 //   - atualizadoEm: timestamp (required, imutável só no sentido de ser o horário do pedido)
 //
-// Subcollection: precificacaoUsuarios/{uid}/produtos
+// Subcollection: precificacao/catalogo/produtos
 // Document ID: id do produto (igual ao campo id)
 // Fields:
 //   - id: string (required, immutable, 1-80)
@@ -26,7 +26,7 @@ rules_version = '2';
 //   - impostoAliquota: number (optional, 0 até menos de 100)
 //   - atualizadoEm: timestamp (required)
 //
-// Subcollection: precificacaoUsuarios/{uid}/simulacoes
+// Subcollection: precificacao/catalogo/simulacoes
 // Document ID: id da simulação
 // Fields:
 //   - id, nome, criadaEm (timestamp, immutable), calculadora, marketplace,
@@ -35,14 +35,6 @@ rules_version = '2';
 // ===============================================================
 service cloud.firestore {
   match /databases/{database}/documents {
-    function autenticado() {
-      return request.auth != null;
-    }
-
-    function dono(uid) {
-      return autenticado() && request.auth.uid == uid;
-    }
-
     function texto(valor, maximo) {
       return valor is string && valor.size() <= maximo;
     }
@@ -232,6 +224,33 @@ service cloud.firestore {
         && magaluValida(item.magalu);
     }
 
+    function formularioLeve(item) {
+      return item is map
+        && item.keys().hasOnly(['marketplace', 'nomeProduto', 'produtoId', 'custoOrigem', 'custoUnitario', 'quantidade', 'embalagemKit', 'descontoLoja', 'descontoPlataforma', 'precoAnuncio', 'metaLucro', 'metaMargem', 'metaRetorno', 'referencia', 'impostoNome', 'impostoAliquota', 'impostosExtras', 'despesas', 'configs'])
+        && item.marketplace in ['shopee', 'mercadolivre', 'tiktok', 'shein', 'temu', 'magalu']
+        && texto(item.nomeProduto, 160)
+        && (item.produtoId == null || texto(item.produtoId, 80))
+        && numeroOuNulo(item.custoOrigem)
+        && texto(item.custoUnitario, 40)
+        && texto(item.quantidade, 20)
+        && texto(item.embalagemKit, 40)
+        && texto(item.descontoLoja, 20)
+        && texto(item.descontoPlataforma, 20)
+        && texto(item.precoAnuncio, 40)
+        && texto(item.metaLucro, 40)
+        && texto(item.metaMargem, 20)
+        && texto(item.metaRetorno, 20)
+        && item.referencia in ['lucro', 'margem', 'retorno']
+        && texto(item.impostoNome, 80)
+        && texto(item.impostoAliquota, 20)
+        && item.impostosExtras is list
+        && item.impostosExtras.size() <= 10
+        && item.despesas is list
+        && item.despesas.size() <= 20
+        && item.configs is map
+        && item.configs.keys().hasOnly(['shopee', 'ml', 'tiktok', 'shein', 'temu', 'magalu']);
+    }
+
     function formularioValido(item) {
       return item is map
         && item.keys().hasOnly(['marketplace', 'nomeProduto', 'produtoId', 'custoOrigem', 'custoUnitario', 'quantidade', 'embalagemKit', 'descontoLoja', 'descontoPlataforma', 'precoAnuncio', 'metaLucro', 'metaMargem', 'metaRetorno', 'referencia', 'impostoNome', 'impostoAliquota', 'impostosExtras', 'despesas', 'configs'])
@@ -274,23 +293,14 @@ service cloud.firestore {
         && (lista.size() < 2 || presetValido(lista[1]))
         && (lista.size() < 3 || presetValido(lista[2]))
         && (lista.size() < 4 || presetValido(lista[3]))
-        && (lista.size() < 5 || presetValido(lista[4]))
-        && (lista.size() < 6 || presetValido(lista[5]))
-        && (lista.size() < 7 || presetValido(lista[6]))
-        && (lista.size() < 8 || presetValido(lista[7]))
-        && (lista.size() < 9 || presetValido(lista[8]))
-        && (lista.size() < 10 || presetValido(lista[9]))
-        && (lista.size() < 11 || presetValido(lista[10]))
-        && (lista.size() < 12 || presetValido(lista[11]))
-        && (lista.size() < 13 || presetValido(lista[12]))
-        && (lista.size() < 14 || presetValido(lista[13]))
-        && (lista.size() < 15 || presetValido(lista[14]));
+        && (lista.size() < 5 || presetValido(lista[4]));
     }
 
     function preferenciasValidas(item) {
       return item is map
         && item.keys().hasOnly(['configs', 'impostoNome', 'impostoAliquota', 'presetsImposto'])
-        && configsValidas(item.configs)
+        && item.configs is map
+        && item.configs.keys().hasOnly(['shopee', 'ml', 'tiktok', 'shein', 'temu', 'magalu'])
         && texto(item.impostoNome, 80)
         && texto(item.impostoAliquota, 20)
         && listaPresetsValida(item.presetsImposto);
@@ -298,7 +308,7 @@ service cloud.firestore {
 
     function estadoValido() {
       return request.resource.data.keys().hasOnly(['formulario', 'preferencias', 'atualizadoEm'])
-        && formularioValido(request.resource.data.formulario)
+        && formularioLeve(request.resource.data.formulario)
         && preferenciasValidas(request.resource.data.preferencias)
         && request.resource.data.atualizadoEm == request.time;
     }
@@ -348,26 +358,25 @@ service cloud.firestore {
         && resumoValido(data.resumo);
     }
 
-    match /precificacaoUsuarios/{uid} {
-      allow read: if dono(uid);
-      allow create, update: if dono(uid) && estadoValido();
-      allow delete: if dono(uid);
+    match /precificacao/catalogo {
+      allow read: if true;
+      allow create, update: if estadoValido();
+      allow delete: if false;
 
       match /produtos/{produtoId} {
-        allow read: if dono(uid);
-        allow create: if dono(uid) && produtoValido(produtoId);
-        allow update: if dono(uid) && produtoValido(produtoId) && request.resource.data.id == resource.data.id;
-        allow delete: if dono(uid);
+        allow read: if true;
+        allow create: if produtoValido(produtoId);
+        allow update: if produtoValido(produtoId) && request.resource.data.id == resource.data.id;
+        allow delete: if true;
       }
 
       match /simulacoes/{simulacaoId} {
-        allow read: if dono(uid);
-        allow create: if dono(uid) && simulacaoValida(simulacaoId);
-        allow update: if dono(uid)
-          && simulacaoValida(simulacaoId)
+        allow read: if true;
+        allow create: if simulacaoValida(simulacaoId);
+        allow update: if simulacaoValida(simulacaoId)
           && request.resource.data.id == resource.data.id
           && request.resource.data.criadaEm == resource.data.criadaEm;
-        allow delete: if dono(uid);
+        allow delete: if true;
       }
     }
   }

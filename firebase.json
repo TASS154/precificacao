@@ -2,19 +2,5 @@
   "firestore": {
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
-  },
-  "auth": {
-    "providers": {
-      "emailPassword": true,
-      "googleSignIn": {
-        "oAuthBrandDisplayName": "Precificacao",
-        "supportEmail": "thiagoalexandresantossilva744@gmail.com",
-        "authorizedRedirectUris": [
-          "http://localhost",
-          "https://ak-reis-prime.firebaseapp.com/__/auth/handler",
-          "https://ak-reis-prime.web.app/__/auth/handler"
-        ]
-      }
-    }
   }
 }

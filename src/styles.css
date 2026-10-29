@@ -32,15 +32,6 @@ h2 { font-size: 1.7rem; font-weight: 560; letter-spacing: -0.03em; }
 h3 { font-size: 1rem; font-weight: 600; }
 
 .app { height: 100dvh; display: flex; flex-direction: column; }
-.conta {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  padding: 10px 16px 0;
-}
-.conta-nota { color: var(--muted); font-size: 0.88rem; margin-right: auto; }
 .chip, .opcao, .secundario, .primario, .texto, .bolha, .galeria-abrir {
   border: 0;
   background: transparent;
