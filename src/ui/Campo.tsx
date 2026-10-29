@@ -9,6 +9,7 @@ export function Campo({
   marca,
   inputMode = "decimal",
   hero = false,
+  tour,
 }: {
   label: string;
   value: string;
@@ -17,9 +18,10 @@ export function Campo({
   marca?: string;
   inputMode?: "decimal" | "numeric" | "text";
   hero?: boolean;
+  tour?: string;
 }) {
   return (
-    <label className={hero ? "campo hero" : "campo"}>
+    <label className={hero ? "campo hero" : "campo"} data-tour={tour}>
       <span className="rotulo">
         {label}
         {marca ? <em>{marca}</em> : null}

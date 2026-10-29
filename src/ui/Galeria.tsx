@@ -172,6 +172,7 @@ export function GuardarProduto({
   inicial,
   presets,
   notaNaTemu,
+  partePedido = null,
   onFechar,
   onGuardar,
   onSalvarLista,
@@ -179,6 +180,7 @@ export function GuardarProduto({
   inicial: { nome: string; custo: string; imposto: ImpostoEdicao };
   presets: PresetImposto[];
   notaNaTemu: boolean;
+  partePedido?: "item" | "item-imposto" | "empresa" | null;
   onFechar: () => void;
   onGuardar: (dados: { nome: string; custo: number; imposto: ImpostoEdicao }) => void;
   onSalvarLista: (imposto: ImpostoEdicao) => string | null;
@@ -189,7 +191,11 @@ export function GuardarProduto({
   const [aliquotaEmpresa, setAliquotaEmpresa] = useState(inicial.imposto.aliquota);
   const [aliquotaItem, setAliquotaItem] = useState(inicial.imposto.aliquota);
   const [erro, setErro] = useState("");
-  const [parte, setParte] = useState<"item" | "item-imposto" | "empresa">("item");
+  const [parte, setParte] = useState<"item" | "item-imposto" | "empresa">(partePedido ?? "item");
+
+  useEffect(() => {
+    if (partePedido) setParte(partePedido);
+  }, [partePedido]);
 
   function confirmar() {
     const custoNumero = parseNumero(custo);
@@ -249,7 +255,7 @@ export function GuardarProduto({
           </button>
         ))}
       </div>
-      <div className="painel-troca" key={parte}>
+      <div className="painel-troca" key={parte} data-tour={`guardar-${parte}`}>
         {parte === "item" ? (
           <>
             <Campo label="Nome do produto" value={nome} onChange={setNome} inputMode="text" />

@@ -121,8 +121,8 @@ export function Custo({
         <div data-tour="modos">
           <Abas aba={abaPedido} onChange={onAba} />
         </div>
-        <Campo label="Nome do produto" value={rascunho.nome} onChange={(nome) => onChange({ ...rascunho, nome })} inputMode="text" />
-        <div className="opcoes" role="group" aria-label="Composição do custo">
+        <Campo tour="nome-produto" label="Nome do produto" value={rascunho.nome} onChange={(nome) => onChange({ ...rascunho, nome })} inputMode="text" />
+        <div className="opcoes" role="group" aria-label="Composição do custo" data-tour="composicao">
           <Opcao ativo={rascunho.modo === "fabricacao"} onClick={() => onChange({ ...rascunho, modo: "fabricacao" })}>
             Fabricação
           </Opcao>
@@ -141,21 +141,22 @@ export function Custo({
       {rascunho.modo !== "revenda" ? (
         <Linhas
           titulo="Materiais e componentes"
+          tour="materiais"
           itens={rascunho.materiais}
           onChange={(materiais) => onChange({ ...rascunho, materiais })}
         />
       ) : null}
 
       {rascunho.modo !== "fabricacao" ? (
-        <section className="bloco">
+        <section className="bloco" data-tour="aquisicao">
           <h3>Aquisição</h3>
           <Campo label="Valor de compra da unidade" value={rascunho.aquisicao} onChange={(aquisicaoTexto) => onChange({ ...rascunho, aquisicao: aquisicaoTexto })} />
         </section>
       ) : null}
 
-      <Linhas titulo="Outros custos" itens={rascunho.outros} onChange={(outros) => onChange({ ...rascunho, outros })} vazio />
+      <Linhas titulo="Outros custos" tour="outros" itens={rascunho.outros} onChange={(outros) => onChange({ ...rascunho, outros })} vazio />
 
-      <section className="bloco">
+      <section className="bloco" data-tour="perda">
         <div className="dupla">
           <Campo label="Perda (%)" value={rascunho.perda} onChange={(perdaTexto) => onChange({ ...rascunho, perda: perdaTexto })} hint="De 0 até menos de 100. O padrão é zero." />
           <Campo label="Embalagem unitária" value={rascunho.embalagem} onChange={(embalagemTexto) => onChange({ ...rascunho, embalagem: embalagemTexto })} hint="Entra depois da perda." />
@@ -166,7 +167,7 @@ export function Custo({
       {onGuardar ? <GuardarFixo onGuardar={onGuardar} /> : null}
       </div>
       <div className="resultado-coluna">
-      <section className="resultado">
+      <section className="resultado" data-tour="custo-resultado">
         <p className="kicker">Custo unitário</p>
         {previa.ok ? (
           <>
@@ -220,14 +221,16 @@ function Linhas({
   itens,
   onChange,
   vazio = false,
+  tour,
 }: {
   titulo: string;
   itens: ItemCusto[];
   onChange: (itens: ItemCusto[]) => void;
   vazio?: boolean;
+  tour?: string;
 }) {
   return (
-    <section className="bloco">
+    <section className="bloco" data-tour={tour}>
       <h3>{titulo}</h3>
       {itens.map((item) => (
         <div className="dupla linha-item" key={item.id}>

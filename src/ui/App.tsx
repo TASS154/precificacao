@@ -8,7 +8,7 @@ import {
   preferenciaDoImposto,
   type ImpostoEdicao,
 } from "../domain/imposto";
-import type { BancoLocal, Cotacao, Formulario, Preferencias, PresetImposto, Produto, SimulacaoSalva } from "../domain/types";
+import type { BancoLocal, Cotacao, Formulario, ModoCusto, Preferencias, PresetImposto, Produto, SimulacaoSalva } from "../domain/types";
 import { parseNumero } from "../domain/money";
 import { carregarNuvem, mesclarBancos, salvarNuvem } from "../nuvem";
 import { carregarBanco, formularioCompleto, persistirBanco } from "../storage";
@@ -28,6 +28,11 @@ export function App() {
   const [avisoSalvo, setAvisoSalvo] = useState("");
   const [avisoSaindo, setAvisoSaindo] = useState(false);
   const [tutorialAberto, setTutorialAberto] = useState(() => visitanteLocal() == null);
+  const [tourAlvo, setTourAlvo] = useState<string | null>(null);
+  const [parteTour, setParteTour] = useState<"item" | "item-imposto" | "empresa" | null>(null);
+  const [tourGuardar, setTourGuardar] = useState(false);
+  const tourGuardarRef = useRef(false);
+  const custoAntes = useRef<ModoCusto | null>(null);
   const [visivel, setVisivel] = useState<Aba>("ideal");
   const [fase, setFase] = useState<"entra" | "sai">("entra");
   const [sentido, setSentido] = useState<"avanca" | "volta">("avanca");
@@ -172,6 +177,43 @@ export function App() {
     };
   }
 
+  function mostrarCustoCompleto() {
+    setRascunho((atual) => {
+      if (custoAntes.current == null) custoAntes.current = atual.modo;
+      return atual.modo === "ambos" ? atual : { ...atual, modo: "ambos" };
+    });
+  }
+
+  function restaurarCusto() {
+    const anterior = custoAntes.current;
+    custoAntes.current = null;
+    if (!anterior || anterior === "ambos") return;
+    setRascunho((atual) => ({ ...atual, modo: anterior }));
+  }
+
+  function definirGuardarTour(parte: "item" | "item-imposto" | "empresa" | null) {
+    if (parte) {
+      if (!tourGuardarRef.current) abrirGuardar();
+      tourGuardarRef.current = true;
+      setTourGuardar(true);
+      setParteTour(parte);
+      return;
+    }
+    if (!tourGuardarRef.current) return;
+    tourGuardarRef.current = false;
+    setTourGuardar(false);
+    setGuardarAberto(false);
+    setParteTour(null);
+  }
+
+  function fecharTutorial() {
+    setTutorialAberto(false);
+    setTourAlvo(null);
+    definirGuardarTour(null);
+    restaurarCusto();
+    setAba("ideal");
+  }
+
   function abrirGuardar() {
     const previa = previaDoRascunho(rascunho);
     setGuardarInicial({
@@ -272,6 +314,7 @@ export function App() {
               onAba={setAba}
               onEscolher={() => setGaleriaAberta(true)}
               onGuardar={galeriaAberta || guardarAberto ? undefined : abrirGuardar}
+              tourAlvo={tourAlvo}
             />
           )}
         </div>
@@ -319,14 +362,31 @@ export function App() {
         />
       ) : null}
 
-      {tutorialAberto && !galeriaAberta && !guardarAberto ? <Tutorial onFechar={() => setTutorialAberto(false)} /> : null}
+      {tutorialAberto && !galeriaAberta && (!guardarAberto || tourGuardar) ? (
+        <Tutorial
+          modo={visivel}
+          custoModo={rascunho.modo}
+          guardarParte={parteTour}
+          onModo={setAba}
+          onCustoCompleto={mostrarCustoCompleto}
+          onGuardar={definirGuardarTour}
+          onDestacar={setTourAlvo}
+          onFechar={fecharTutorial}
+        />
+      ) : null}
 
       {guardarAberto ? (
         <GuardarProduto
           inicial={guardarInicial}
           presets={banco.preferencias.presetsImposto}
           notaNaTemu={banco.formulario.marketplace === "temu"}
-          onFechar={() => setGuardarAberto(false)}
+          partePedido={parteTour}
+          onFechar={() => {
+            tourGuardarRef.current = false;
+            setTourGuardar(false);
+            setParteTour(null);
+            setGuardarAberto(false);
+          }}
           onGuardar={guardar}
           onSalvarLista={salvarLista}
         />

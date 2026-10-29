@@ -211,11 +211,21 @@ main {
   z-index: 40;
 }
 .tour-velo { position: absolute; inset: 0; background: rgba(20, 14, 10, 0.62); }
-.tour-furo {
+.tour-furo, .tour-anel {
   position: fixed;
   border-radius: 16px;
-  box-shadow: 0 0 0 9999px rgba(20, 14, 10, 0.62);
   pointer-events: none;
+  transition: top 320ms ease, left 320ms ease, width 320ms ease, height 320ms ease;
+}
+.tour-furo { box-shadow: 0 0 0 9999px rgba(20, 14, 10, 0.62); }
+.tour-anel {
+  z-index: 41;
+  border: 2px solid var(--wood-mid);
+  animation: tour-respira 1.8s ease-in-out infinite;
+}
+@keyframes tour-respira {
+  0%, 100% { transform: scale(1); opacity: 0.4; }
+  50% { transform: scale(1.035); opacity: 1; }
 }
 .tour-cartao {
   position: fixed;
@@ -235,7 +245,8 @@ main {
 .tour-cartao .primario, .tour-cartao .secundario { width: 100%; }
 .painel-troca { animation: modo-entra-dir 220ms ease; }
 @media (prefers-reduced-motion: reduce) {
-  .modo-palco.entra, .modo-palco.sai, .toast, .toast.saindo { animation: none; }
+  .modo-palco.entra, .modo-palco.sai, .toast, .toast.saindo, .tour-anel { animation: none; }
+  .tour-furo, .tour-anel { transition: none; }
 }
 }
 .kicker {

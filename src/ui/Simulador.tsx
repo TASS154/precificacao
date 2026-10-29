@@ -33,6 +33,7 @@ export function Simulador({
   onAba,
   onEscolher,
   onGuardar,
+  tourAlvo = null,
 }: {
   modo: "ideal" | "lucro";
   abaPedido: Aba;
@@ -44,6 +45,7 @@ export function Simulador({
   onAba: (aba: Aba) => void;
   onEscolher: () => void;
   onGuardar?: () => void;
+  tourAlvo?: string | null;
 }) {
   const [painel, setPainel] = useState<Painel>({ tipo: "vazio" });
   const [nomeSimulacao, setNomeSimulacao] = useState(formulario.nomeProduto);
@@ -57,6 +59,10 @@ export function Simulador({
   useEffect(() => {
     setNomeSimulacao((nome) => nome || formulario.nomeProduto);
   }, [formulario.nomeProduto]);
+
+  useEffect(() => {
+    if (tourAlvo === "meta-avancada") setAvancados(true);
+  }, [tourAlvo]);
 
   useEffect(() => {
     if (modoAnterior.current === modo) return;
@@ -140,7 +146,7 @@ export function Simulador({
         </section>
 
         {modo === "lucro" ? (
-          <section className="bloco">
+          <section className="bloco" data-tour="anuncio">
             <Campo hero label="Preço do anúncio" value={formulario.precoAnuncio} onChange={(precoAnuncio) => patch({ precoAnuncio })} hint="Valor publicado, antes do desconto da loja." />
             <div className="dupla">
               <Campo label="Desconto da loja (%)" value={formulario.descontoLoja} onChange={(descontoLoja) => patch({ descontoLoja })} hint="Financiado por você. Entra no preço efetivo." />
@@ -174,9 +180,9 @@ export function Simulador({
             <Campo label="Custo unitário" value={formulario.custoUnitario} onChange={(custoUnitario) => patch({ custoUnitario })} hint="Uma unidade, já com a embalagem dela." />
             <Campo label="Quantidade do kit" value={formulario.quantidade} onChange={(quantidade) => patch({ quantidade })} inputMode="numeric" hint="Peças internas. A tarifa continua sendo de um item." />
           </div>
-          <Campo label="Embalagem extra do kit" value={formulario.embalagemKit} onChange={(embalagemKit) => patch({ embalagemKit })} hint="Só o gasto a mais do conjunto. Vazio significa zero." />
+          <Campo tour="embalagem" label="Embalagem extra do kit" value={formulario.embalagemKit} onChange={(embalagemKit) => patch({ embalagemKit })} hint="Só o gasto a mais do conjunto. Vazio significa zero." />
           {custoDiferente ? <p className="nota">Custo ajustado só nesta simulação. O cadastro do produto permanece como estava.</p> : null}
-          <p className="apoio">
+          <p className="apoio" data-tour="imposto">
             {`Imposto em uso: ${formulario.impostoNome || "Sem nome"} · ${formulario.impostoAliquota || "0"}% ${formulario.impostoBase === "nota" ? "sobre a nota" : "sobre a venda"}. Nome, CNPJ, alíquota e base ficam no +.`}
           </p>
           {impostoDiverge(formulario, produtoAtual) ? (
@@ -190,13 +196,14 @@ export function Simulador({
           <h3>{modo === "ideal" ? "Meta" : "Meta, se quiser comparar"}</h3>
           <p className="intro">Lucro, margem e retorno são o mesmo resultado em bases diferentes. O último que você editar vira a referência.</p>
           <Campo
+            tour="meta-lucro"
             hero={modo === "ideal"}
             label="Lucro desejado (R$)"
             value={formulario.metaLucro}
             marca={formulario.referencia === "lucro" ? "referência" : undefined}
             onChange={(metaLucro) => patch({ metaLucro, referencia: "lucro" })}
           />
-          <details className="avancados" open={avancados} onToggle={(evento) => setAvancados(evento.currentTarget.open)}>
+          <details className="avancados" data-tour="meta-avancada" open={avancados} onToggle={(evento) => setAvancados(evento.currentTarget.open)}>
             <summary>Avançados</summary>
             <div className="dupla">
               <Campo
@@ -217,7 +224,7 @@ export function Simulador({
         </section>
 
         {modo === "ideal" ? (
-          <section className="bloco">
+          <section className="bloco" data-tour="promocao">
             <h3>Promoção</h3>
             <div className="dupla">
               <Campo label="Desconto da loja (%)" value={formulario.descontoLoja} onChange={(descontoLoja) => patch({ descontoLoja })} hint="O preço original sobe para a meta valer depois do desconto." />
@@ -228,7 +235,7 @@ export function Simulador({
 
         <Despesas formulario={formulario} onChange={onChange} />
 
-        <button type="button" className="primario" onClick={executar}>
+        <button type="button" className="primario" data-tour="calcular" onClick={executar}>
           {modo === "ideal" ? "Calcular preço" : "Calcular lucro"}
         </button>
       </div>
@@ -276,7 +283,7 @@ function Regras({ formulario, onChange }: { formulario: Formulario; onChange: (u
   }
 
   return (
-    <section className="bloco">
+    <section className="bloco" data-tour="taxas">
       <h3>Taxas e logística</h3>
       {formulario.marketplace === "shopee" ? (
         <>
@@ -533,7 +540,7 @@ function Despesas({ formulario, onChange }: { formulario: Formulario; onChange: 
   }
 
   return (
-    <section className="bloco">
+    <section className="bloco" data-tour="despesas">
       <h3>Outras despesas</h3>
       <p className="intro">Ads, afiliados, antecipação e comissão de gestor ficam separados. Cada uma guarda a própria base.</p>
       <div className="linha-acoes">
