@@ -57,7 +57,7 @@ export function App() {
         else await salvarNuvem(bancoRef.current);
       })
       .catch(() => {
-        if (ativo) setAvisoSalvo("Não foi possível sincronizar com o Firebase.");
+        if (ativo) setAvisoSalvo("Não foi possível atualizar os dados.");
       })
       .finally(() => {
         if (ativo) setNuvemPronta(true);
@@ -93,7 +93,7 @@ export function App() {
   useEffect(() => {
     if (!nuvemPronta) return;
     const timer = window.setTimeout(() => {
-      salvarNuvem(banco).catch(() => setAvisoSalvo("Não foi possível salvar no Firebase."));
+      salvarNuvem(banco).catch(() => setAvisoSalvo("Não foi possível salvar."));
     }, 700);
     return () => window.clearTimeout(timer);
   }, [banco, nuvemPronta]);
@@ -130,7 +130,7 @@ export function App() {
   function salvarLista(imposto: ImpostoEdicao): string | null {
     const montado = presetDaEdicao(imposto, banco.preferencias);
     if (!montado) {
-      setAvisoSalvo("Dê um nome e uma alíquota para salvar o imposto na lista.");
+      setAvisoSalvo("Informe o nome e a alíquota.");
       return null;
     }
     setBanco((atual) => ({ ...atual, preferencias: preferenciaDoImposto(atual.preferencias, montado.preset) }));

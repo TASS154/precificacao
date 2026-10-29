@@ -132,7 +132,7 @@ function Resumo({ cotacao, meta, mostrarPreco }: { cotacao: Cotacao; meta: Meta 
           <dd>{cotacao.retorno == null ? "Não calculável" : formatPercent(cotacao.retorno)}</dd>
         </div>
       </dl>
-      <p className="apoio">O repasse é o que sobra do preço depois das taxas da plataforma. O lucro ainda desconta imposto, produto e despesas pagas por fora.</p>
+      <p className="apoio">Repasse é o que a loja devolve. Lucro desconta o resto.</p>
     </>
   );
 }

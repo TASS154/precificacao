@@ -41,7 +41,7 @@ export function previaDoRascunho(rascunho: RascunhoCusto) {
 }
 
 export function produtoDoRascunho(rascunho: RascunhoCusto): { ok: true; produto: Produto } | { ok: false; motivo: string } {
-  if (!rascunho.nome.trim()) return { ok: false, motivo: "Dê um nome ao produto para salvar e buscar depois." };
+  if (!rascunho.nome.trim()) return { ok: false, motivo: "Dê um nome ao produto." };
   const previa = previaDoRascunho(rascunho);
   if (!previa.ok) return { ok: false, motivo: previa.motivo ?? "Não foi possível calcular o custo." };
   return {
@@ -117,7 +117,6 @@ export function Custo({
             Escolher
           </button>
         </div>
-        <p className="intro">O preenchimento é por unidade. A perda ajusta os custos antes da embalagem.</p>
         <div data-tour="modos">
           <Abas aba={abaPedido} onChange={onAba} />
         </div>
@@ -134,7 +133,7 @@ export function Custo({
           </Opcao>
         </div>
         {rascunho.modo === "ambos" ? (
-          <p className="nota">Materiais e aquisição entram juntos. Use os dois só se o produto tiver compra e componentes, para não contar a mesma peça duas vezes.</p>
+          <p className="nota">Não conte a mesma peça nos dois.</p>
         ) : null}
       </section>
 
@@ -158,8 +157,8 @@ export function Custo({
 
       <section className="bloco" data-tour="perda">
         <div className="dupla">
-          <Campo label="Perda (%)" value={rascunho.perda} onChange={(perdaTexto) => onChange({ ...rascunho, perda: perdaTexto })} hint="De 0 até menos de 100. O padrão é zero." />
-          <Campo label="Embalagem unitária" value={rascunho.embalagem} onChange={(embalagemTexto) => onChange({ ...rascunho, embalagem: embalagemTexto })} hint="Entra depois da perda." />
+          <Campo label="Perda (%)" value={rascunho.perda} onChange={(perdaTexto) => onChange({ ...rascunho, perda: perdaTexto })} />
+          <Campo label="Embalagem unitária" value={rascunho.embalagem} onChange={(embalagemTexto) => onChange({ ...rascunho, embalagem: embalagemTexto })} />
         </div>
       </section>
 
@@ -173,7 +172,7 @@ export function Custo({
           <>
             <p className="numero">{formatBRL(previa.unitario)}</p>
             <p className="apoio">
-              Custos sujeitos à perda {formatBRL(previa.sujeitos)} ÷ sobra útil = {formatBRL(previa.ajustado)}, mais embalagem {formatBRL(previa.embalagem)}.
+              Com perda {formatBRL(previa.ajustado)}. Embalagem {formatBRL(previa.embalagem)}.
             </p>
           </>
         ) : (
@@ -252,7 +251,7 @@ function Linhas({
           </button>
         </div>
       ))}
-      {!itens.length && vazio ? <p className="apoio">Nenhum custo extra. Mão de obra e serviços entram aqui, se existirem.</p> : null}
+      {!itens.length && vazio ? <p className="apoio">Nenhum custo extra.</p> : null}
       <button type="button" className="secundario" onClick={() => onChange([...itens, { id: crypto.randomUUID(), descricao: "", valor: 0 }])}>
         Adicionar linha
       </button>

@@ -135,11 +135,6 @@ export function Simulador({
       <div className="formulario">
         <section className="cabeca">
           <h2>{modo === "ideal" ? "Preço ideal" : "Lucro da venda"}</h2>
-          <p className="intro">
-            {modo === "ideal"
-              ? "Informe o custo e a meta. O aplicativo devolve o preço necessário neste marketplace."
-              : "Informe o preço do anúncio e veja o que sobra depois das taxas."}
-          </p>
           <div data-tour="modos">
             <Abas aba={abaPedido} onChange={onAba} />
           </div>
@@ -147,10 +142,10 @@ export function Simulador({
 
         {modo === "lucro" ? (
           <section className="bloco" data-tour="anuncio">
-            <Campo hero label="Preço do anúncio" value={formulario.precoAnuncio} onChange={(precoAnuncio) => patch({ precoAnuncio })} hint="Valor publicado, antes do desconto da loja." />
+            <Campo hero label="Preço do anúncio" value={formulario.precoAnuncio} onChange={(precoAnuncio) => patch({ precoAnuncio })} />
             <div className="dupla">
-              <Campo label="Desconto da loja (%)" value={formulario.descontoLoja} onChange={(descontoLoja) => patch({ descontoLoja })} hint="Financiado por você. Entra no preço efetivo." />
-              <Campo label="Desconto da plataforma (%)" value={formulario.descontoPlataforma} onChange={(descontoPlataforma) => patch({ descontoPlataforma })} hint="Guardado à parte. Não muda a comissão." />
+              <Campo label="Desconto da loja (%)" value={formulario.descontoLoja} onChange={(descontoLoja) => patch({ descontoLoja })} />
+              <Campo label="Desconto da plataforma (%)" value={formulario.descontoPlataforma} onChange={(descontoPlataforma) => patch({ descontoPlataforma })} />
             </div>
           </section>
         ) : null}
@@ -177,24 +172,21 @@ export function Simulador({
             ))}
           </div>
           <div className="dupla" data-tour="custo">
-            <Campo label="Custo unitário" value={formulario.custoUnitario} onChange={(custoUnitario) => patch({ custoUnitario })} hint="Uma unidade, já com a embalagem dela." />
-            <Campo label="Quantidade do kit" value={formulario.quantidade} onChange={(quantidade) => patch({ quantidade })} inputMode="numeric" hint="Peças internas. A tarifa continua sendo de um item." />
+            <Campo label="Custo unitário" value={formulario.custoUnitario} onChange={(custoUnitario) => patch({ custoUnitario })} />
+            <Campo label="Quantidade do kit" value={formulario.quantidade} onChange={(quantidade) => patch({ quantidade })} inputMode="numeric" />
           </div>
-          <Campo tour="embalagem" label="Embalagem extra do kit" value={formulario.embalagemKit} onChange={(embalagemKit) => patch({ embalagemKit })} hint="Só o gasto a mais do conjunto. Vazio significa zero." />
-          {custoDiferente ? <p className="nota">Custo ajustado só nesta simulação. O cadastro do produto permanece como estava.</p> : null}
+          <Campo tour="embalagem" label="Embalagem extra do kit" value={formulario.embalagemKit} onChange={(embalagemKit) => patch({ embalagemKit })} />
+          {custoDiferente ? <p className="nota">Custo só nesta conta.</p> : null}
           <p className="apoio" data-tour="imposto">
-            {`Imposto em uso: ${formulario.impostoNome || "Sem nome"} · ${formulario.impostoAliquota || "0"}% ${formulario.impostoBase === "nota" ? "sobre a nota" : "sobre a venda"}. Nome, CNPJ, alíquota e base ficam no +.`}
+            {`Imposto em uso: ${formulario.impostoNome || "Sem nome"} · ${formulario.impostoAliquota || "0"}% ${formulario.impostoBase === "nota" ? "sobre a nota" : "sobre a venda"}.`}
           </p>
-          {impostoDiverge(formulario, produtoAtual) ? (
-            <p className="nota">Imposto ajustado só nesta simulação. O cadastro do produto permanece como estava.</p>
-          ) : null}
+          {impostoDiverge(formulario, produtoAtual) ? <p className="nota">Imposto só nesta conta.</p> : null}
         </section>
 
         <Regras formulario={formulario} onChange={onChange} />
 
         <section className="bloco">
           <h3>{modo === "ideal" ? "Meta" : "Meta, se quiser comparar"}</h3>
-          <p className="intro">Lucro, margem e retorno são o mesmo resultado em bases diferentes. O último que você editar vira a referência.</p>
           <Campo
             tour="meta-lucro"
             hero={modo === "ideal"}
@@ -217,7 +209,6 @@ export function Simulador({
                 value={formulario.metaRetorno}
                 marca={formulario.referencia === "retorno" ? "referência" : undefined}
                 onChange={(metaRetorno) => patch({ metaRetorno, referencia: "retorno" })}
-                hint="Não é calculável se o custo for zero."
               />
             </div>
           </details>
@@ -227,8 +218,8 @@ export function Simulador({
           <section className="bloco" data-tour="promocao">
             <h3>Promoção</h3>
             <div className="dupla">
-              <Campo label="Desconto da loja (%)" value={formulario.descontoLoja} onChange={(descontoLoja) => patch({ descontoLoja })} hint="O preço original sobe para a meta valer depois do desconto." />
-              <Campo label="Desconto da plataforma (%)" value={formulario.descontoPlataforma} onChange={(descontoPlataforma) => patch({ descontoPlataforma })} hint="Fica registrado, sem mudar a base da comissão." />
+              <Campo label="Desconto da loja (%)" value={formulario.descontoLoja} onChange={(descontoLoja) => patch({ descontoLoja })} />
+              <Campo label="Desconto da plataforma (%)" value={formulario.descontoPlataforma} onChange={(descontoPlataforma) => patch({ descontoPlataforma })} />
             </div>
           </section>
         ) : null}
@@ -243,11 +234,11 @@ export function Simulador({
       </div>
 
       <div className="resultado-coluna" ref={ancora} data-tour="resultado">
-        {desatualizado ? <p className="nota">Os dados mudaram. Calcule de novo para atualizar o resultado.</p> : null}
+        {desatualizado ? <p className="nota">Calcule de novo.</p> : null}
         {painel.tipo === "vazio" ? (
           <section className="resultado espera">
             <p className="kicker">Resultado</p>
-            <p>O cálculo aparece aqui, com repasse e lucro separados.</p>
+            <p>O cálculo aparece aqui.</p>
           </section>
         ) : null}
         {painel.tipo === "motivos" ? <ListaMotivos motivos={painel.motivos} /> : null}
@@ -298,13 +289,11 @@ function Regras({ formulario, onChange }: { formulario: Formulario; onChange: (u
               label="Comissão manual (%)"
               value={formulario.configs.shopee.comissaoManual}
               onChange={(comissaoManual) => configs((c) => ({ ...c, shopee: { ...c.shopee, comissaoManual } }))}
-              hint="Vazio usa a faixa da tabela."
             />
             <CampoNumero
               label="Tarifa manual (R$)"
               value={formulario.configs.shopee.tarifaManual}
               onChange={(tarifaManual) => configs((c) => ({ ...c, shopee: { ...c.shopee, tarifaManual } }))}
-              hint="Vazio usa a tarifa da faixa."
             />
           </div>
         </>
@@ -344,7 +333,6 @@ function Regras({ formulario, onChange }: { formulario: Formulario; onChange: (u
               onChange={(comissao) =>
                 configs((c) => ({ ...c, ml: { ...c.ml, comissao: comissao ?? c.ml.comissao, comissaoManual: true } }))
               }
-              hint="Referência de papelaria: 11,5% ou 16,5%."
             />
             <label className="campo">
               <span className="rotulo">Logística</span>
@@ -413,7 +401,6 @@ function Regras({ formulario, onChange }: { formulario: Formulario; onChange: (u
               label="Frete manual acima de 1 kg (R$)"
               value={formulario.configs.ml.freteManual}
               onChange={(freteManual) => configs((c) => ({ ...c, ml: { ...c.ml, freteManual } }))}
-              hint="A amostra da tabela vai até 1 kg."
             />
           )}
           {formulario.configs.ml.logistica === "full" ? (
@@ -436,8 +423,8 @@ function Regras({ formulario, onChange }: { formulario: Formulario; onChange: (u
             Programa de taxas de envio ativo (6%, teto de R$ 50)
           </Check>
           <div className="dupla">
-            <CampoNumero label="Comissão manual (%)" value={formulario.configs.tiktok.comissaoManual} onChange={(comissaoManual) => configs((c) => ({ ...c, tiktok: { ...c.tiktok, comissaoManual } }))} hint="Vazio usa 10% abaixo de R$ 50 e 6% a partir disso." />
-            <CampoNumero label="Tarifa manual (R$)" value={formulario.configs.tiktok.tarifaManual} onChange={(tarifaManual) => configs((c) => ({ ...c, tiktok: { ...c.tiktok, tarifaManual } }))} hint="Vazio usa R$ 4 ou R$ 6, conforme a faixa." />
+            <CampoNumero label="Comissão manual (%)" value={formulario.configs.tiktok.comissaoManual} onChange={(comissaoManual) => configs((c) => ({ ...c, tiktok: { ...c.tiktok, comissaoManual } }))} />
+            <CampoNumero label="Tarifa manual (R$)" value={formulario.configs.tiktok.tarifaManual} onChange={(tarifaManual) => configs((c) => ({ ...c, tiktok: { ...c.tiktok, tarifaManual } }))} />
           </div>
         </>
       ) : null}
@@ -455,8 +442,8 @@ function Regras({ formulario, onChange }: { formulario: Formulario; onChange: (u
           <Check checked={formulario.configs.shein.novoVendedor} onChange={(novoVendedor) => configs((c) => ({ ...c, shein: { ...c.shein, novoVendedor } }))}>
             Primeiros 30 dias com comissão zero
           </Check>
-          <CampoNumero label="Comissão manual (%)" value={formulario.configs.shein.comissaoManual} onChange={(comissaoManual) => configs((c) => ({ ...c, shein: { ...c.shein, comissaoManual } }))} hint="Vazio usa 18% ou 20%." />
-          <CampoNumero label="Frete (R$)" value={formulario.configs.shein.frete} onChange={(frete) => configs((c) => ({ ...c, shein: { ...c.shein, frete } }))} hint="A comissão não inclui logística." />
+          <CampoNumero label="Comissão manual (%)" value={formulario.configs.shein.comissaoManual} onChange={(comissaoManual) => configs((c) => ({ ...c, shein: { ...c.shein, comissaoManual } }))} />
+          <CampoNumero label="Frete (R$)" value={formulario.configs.shein.frete} onChange={(frete) => configs((c) => ({ ...c, shein: { ...c.shein, frete } }))} />
           <Check checked={formulario.configs.shein.freteZeroConfirmado} onChange={(freteZeroConfirmado) => configs((c) => ({ ...c, shein: { ...c.shein, freteZeroConfirmado } }))}>
             Confirmo que esta venda não tem frete
           </Check>
@@ -480,9 +467,9 @@ function Regras({ formulario, onChange }: { formulario: Formulario; onChange: (u
             Nota fiscal igual ao preço-base
           </Check>
           {!formulario.configs.temu.notaIgualPreco ? (
-            <CampoNumero label="Valor da nota fiscal" value={formulario.configs.temu.valorNota} onChange={(valorNota) => configs((c) => ({ ...c, temu: { ...c.temu, valorNota } }))} hint="O imposto usa este valor." />
+            <CampoNumero label="Valor da nota fiscal" value={formulario.configs.temu.valorNota} onChange={(valorNota) => configs((c) => ({ ...c, temu: { ...c.temu, valorNota } }))} />
           ) : null}
-          <CampoNumero label="Preço exibido ao consumidor" value={formulario.configs.temu.precoExibido} onChange={(precoExibido) => configs((c) => ({ ...c, temu: { ...c.temu, precoExibido } }))} hint="Só registro. Pode ser diferente do preço-base." />
+          <CampoNumero label="Preço exibido ao consumidor" value={formulario.configs.temu.precoExibido} onChange={(precoExibido) => configs((c) => ({ ...c, temu: { ...c.temu, precoExibido } }))} />
         </>
       ) : null}
 
@@ -504,8 +491,8 @@ function Regras({ formulario, onChange }: { formulario: Formulario; onChange: (u
             Condição de novo cadastro (9,9% de referência)
           </Check>
           <div className="dupla">
-            <CampoNumero label="Comissão contratada (%)" value={formulario.configs.magalu.comissao} onChange={(comissao) => configs((c) => ({ ...c, magalu: { ...c.magalu, comissao } }))} hint="Obrigatória. 18% é só uma referência de notícia." />
-            <CampoNumero label="Custo fixo por pedido" value={formulario.configs.magalu.custoFixo} onChange={(custoFixo) => configs((c) => ({ ...c, magalu: { ...c.magalu, custoFixo } }))} hint="Obrigatório. Não usamos zero no escuro." />
+            <CampoNumero label="Comissão contratada (%)" value={formulario.configs.magalu.comissao} onChange={(comissao) => configs((c) => ({ ...c, magalu: { ...c.magalu, comissao } }))} />
+            <CampoNumero label="Custo fixo por pedido" value={formulario.configs.magalu.custoFixo} onChange={(custoFixo) => configs((c) => ({ ...c, magalu: { ...c.magalu, custoFixo } }))} />
           </div>
           <CampoNumero label="Frete (R$)" value={formulario.configs.magalu.frete} onChange={(frete) => configs((c) => ({ ...c, magalu: { ...c.magalu, frete } }))} />
           <Check checked={formulario.configs.magalu.freteZeroConfirmado} onChange={(freteZeroConfirmado) => configs((c) => ({ ...c, magalu: { ...c.magalu, freteZeroConfirmado } }))}>
@@ -542,7 +529,6 @@ function Despesas({ formulario, onChange }: { formulario: Formulario; onChange: 
   return (
     <section className="bloco" data-tour="despesas">
       <h3>Outras despesas</h3>
-      <p className="intro">Ads, afiliados, antecipação e comissão de gestor ficam separados. Cada uma guarda a própria base.</p>
       <div className="linha-acoes">
         <button type="button" className="secundario" onClick={() => adicionar({ nome: "Ads", tipo: "percentual", base: "preco_efetivo" })}>
           Ads

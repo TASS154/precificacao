@@ -19,7 +19,6 @@ export function ImpostoEmpresa({
 }) {
   return (
     <>
-      <p className="intro">Este imposto vale para a empresa e pode ser reutilizado em outros itens.</p>
       <label className="campo">
         <span className="rotulo">Empresas salvas</span>
         <select
@@ -56,14 +55,12 @@ export function ImpostoEmpresa({
             onChange(selecionado && selecionado.nome !== nome ? { nome, presetId: null } : { nome });
           }}
           inputMode="text"
-          hint="Ex.: Empresa A — 9%"
         />
         <Campo
           label="CNPJ"
           value={mascaraCnpj(valor.cnpj)}
           onChange={(cnpj) => onChange({ cnpj: digitosCnpj(cnpj) })}
           inputMode="numeric"
-          hint="Vazio se ainda não houver."
         />
       </div>
       <div className="dupla">
@@ -71,7 +68,6 @@ export function ImpostoEmpresa({
           label="Alíquota (%)"
           value={aliquota}
           onChange={onAliquota}
-          hint={valor.base === "nota" ? "Incide sobre a nota, não sobre o repasse." : "Incide sobre a venda, não sobre o repasse."}
         />
         <label className="campo">
           <span className="rotulo">Base tributável</span>
@@ -79,7 +75,6 @@ export function ImpostoEmpresa({
             <option value="venda">Venda</option>
             <option value="nota">Nota fiscal</option>
           </select>
-          <small>{valor.base === "nota" ? "O percentual usa o valor da nota." : "O percentual usa o preço efetivo da venda."}</small>
         </label>
       </div>
       {onSalvarLista ? (
@@ -110,17 +105,15 @@ export function ImpostoItem({
 
   return (
     <>
-      <p className="intro">Este percentual fica neste produto. Pode ser diferente do imposto da empresa.</p>
-      <Campo label="Alíquota deste item (%)" value={aliquota} onChange={onAliquota} hint="Use 0 se este item não tiver imposto." />
+      <Campo label="Alíquota deste item (%)" value={aliquota} onChange={onAliquota} />
       {valor.base === "nota" && notaNaTemu ? (
-        <p className="nota">Na Temu, este imposto usa o valor da nota fiscal informado nas regras da plataforma.</p>
+        <p className="nota">Na Temu, use a nota das regras da plataforma.</p>
       ) : null}
       {valor.base === "nota" && !notaNaTemu ? (
         <Campo
           label="Valor da nota fiscal"
           value={valor.valorNota}
           onChange={(valorNota) => onChange({ valorNota })}
-          hint="Base do imposto deste item. Pode ser diferente do preço do anúncio."
         />
       ) : null}
       {valor.extras.map((item) => (

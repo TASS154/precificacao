@@ -17,40 +17,218 @@ type Passo = {
 };
 
 const PASSOS: Passo[] = [
-  { modo: "ideal", alvo: "modos", titulo: "Modos", texto: "Preço, Lucro ou Custo." },
-  { modo: "ideal", alvo: "mercados", titulo: "Plataforma", texto: "Shopee, Mercado Livre, TikTok Shop, Shein, Temu ou Magalu." },
-  { modo: "ideal", alvo: "custo", titulo: "Custo e kit", texto: "Custo de uma unidade e quantas peças vão no anúncio." },
-  { modo: "ideal", alvo: "embalagem", titulo: "Embalagem do kit", texto: "Gasto extra do conjunto. Vazio vale zero." },
-  { modo: "ideal", alvo: "imposto", titulo: "Imposto em uso", texto: "Alíquota desta conta." },
-  { modo: "ideal", alvo: "taxas", titulo: "Taxas", texto: "Comissão, tarifa, frete e o que a plataforma pedir. Vazio usa a tabela." },
-  { modo: "ideal", alvo: "meta-lucro", titulo: "Lucro", texto: "Quanto quer lucrar nesta venda, em reais." },
-  { modo: "ideal", alvo: "meta-avancada", titulo: "Margem e retorno", texto: "Margem sobre a venda ou retorno sobre o custo." },
-  { modo: "ideal", alvo: "promocao", titulo: "Promoção", texto: "Desconto da loja e desconto da plataforma, em %." },
-  { modo: "ideal", alvo: "despesas", titulo: "Outras despesas", texto: "Ads, afiliados, gestor ou antecipação." },
-  { modo: "ideal", alvo: "calcular", titulo: "Calcular", texto: "Gera o preço do anúncio." },
-  { modo: "ideal", alvo: "resultado", titulo: "Resultado", texto: "Preço, repasse e lucro." },
-  { modo: "lucro", alvo: "anuncio", titulo: "Anúncio", texto: "Preço publicado, desconto da loja e desconto da plataforma." },
-  { modo: "lucro", alvo: "mercados", titulo: "Plataforma", texto: "A mesma plataforma da venda." },
-  { modo: "lucro", alvo: "custo", titulo: "Custo e kit", texto: "Custo de uma unidade e a quantidade do kit." },
-  { modo: "lucro", alvo: "embalagem", titulo: "Embalagem do kit", texto: "Gasto extra do conjunto. Vazio vale zero." },
-  { modo: "lucro", alvo: "imposto", titulo: "Imposto em uso", texto: "Alíquota desta conta." },
-  { modo: "lucro", alvo: "taxas", titulo: "Taxas", texto: "Comissão, tarifa e frete desta plataforma." },
-  { modo: "lucro", alvo: "meta-lucro", titulo: "Meta", texto: "Lucro para comparar com o que sobrou." },
-  { modo: "lucro", alvo: "meta-avancada", titulo: "Margem e retorno", texto: "Margem sobre a venda ou retorno sobre o custo." },
-  { modo: "lucro", alvo: "despesas", titulo: "Outras despesas", texto: "Ads, afiliados, gestor ou antecipação." },
-  { modo: "lucro", alvo: "calcular", titulo: "Calcular", texto: "Mostra o que sobra desse preço." },
-  { modo: "lucro", alvo: "resultado", titulo: "Resultado", texto: "Repasse e lucro desta venda." },
-  { modo: "custo", alvo: "nome-produto", titulo: "Nome", texto: "Nome do produto." },
-  { modo: "custo", alvo: "composicao", titulo: "Composição", texto: "Fabricação, revenda ou os dois." },
-  { modo: "custo", alvo: "materiais", titulo: "Materiais", texto: "Descrição e valor de cada material, por unidade.", custoCompleto: true },
-  { modo: "custo", alvo: "aquisicao", titulo: "Aquisição", texto: "Valor de compra da unidade.", custoCompleto: true },
-  { modo: "custo", alvo: "outros", titulo: "Outros custos", texto: "Mão de obra e outros gastos, por unidade.", custoCompleto: true },
-  { modo: "custo", alvo: "perda", titulo: "Perda e embalagem", texto: "Perda em % e embalagem da unidade.", custoCompleto: true },
-  { modo: "custo", alvo: "custo-resultado", titulo: "Custo unitário", texto: "Salve o produto ou leve este custo para o Preço.", custoCompleto: true },
-  { modo: "custo", alvo: "guardar", titulo: "Guardar", texto: "Item, imposto do item e imposto da empresa." },
-  { modo: "custo", alvo: "guardar-item", titulo: "Item", texto: "Nome e custo para guardar.", guardar: "item" },
-  { modo: "custo", alvo: "guardar-item-imposto", titulo: "Imposto do item", texto: "Alíquota deste item. Zero se não houver.", guardar: "item-imposto" },
-  { modo: "custo", alvo: "guardar-empresa", titulo: "Imposto da empresa", texto: "Nome, CNPJ, alíquota e base: venda ou nota.", guardar: "empresa" },
+  {
+    modo: "ideal",
+    alvo: "modos",
+    titulo: "Três contas",
+    texto: "Preço descobre quanto cobrar para sobrar o lucro que você quer. Lucro parte de um preço já publicado e mostra o que resta. Custo junta os gastos de uma unidade.",
+  },
+  {
+    modo: "ideal",
+    alvo: "mercados",
+    titulo: "Onde vende",
+    texto: "Escolha a loja deste anúncio. Comissão, tarifa e frete mudam com a plataforma; o produto continua o mesmo.",
+  },
+  {
+    modo: "ideal",
+    alvo: "custo",
+    titulo: "Custo e kit",
+    texto: "Custo é o gasto de uma unidade, já com a embalagem dela. Quantidade é quantas peças vão juntas no anúncio. A tarifa da loja continua sendo de um item.",
+  },
+  {
+    modo: "ideal",
+    alvo: "embalagem",
+    titulo: "Embalagem do kit",
+    texto: "Se o conjunto gasta uma embalagem a mais, coloque só esse valor. Deixe vazio quando não houver.",
+  },
+  {
+    modo: "ideal",
+    alvo: "imposto",
+    titulo: "Imposto desta conta",
+    texto: "Aqui aparece a alíquota que entra no cálculo. Nome, CNPJ e se o imposto incide na venda ou na nota ficam no +.",
+  },
+  {
+    modo: "ideal",
+    alvo: "taxas",
+    titulo: "Taxas da loja",
+    texto: "Comissão, tarifa e frete desta plataforma. Deixe em branco para usar a tabela. Se a sua conta tiver outro percentual, escreva por cima.",
+  },
+  {
+    modo: "ideal",
+    alvo: "meta-lucro",
+    titulo: "Lucro desejado",
+    texto: "Quanto você quer ganhar nesta venda, em reais. O preço sobe até esse valor sobrar depois das taxas.",
+  },
+  {
+    modo: "ideal",
+    alvo: "meta-avancada",
+    titulo: "Margem ou retorno",
+    texto: "Margem é a fatia do preço que vira lucro. Retorno compara o lucro com o custo. Use um dos dois quando preferir percentual em vez de reais.",
+  },
+  {
+    modo: "ideal",
+    alvo: "promocao",
+    titulo: "Descontos",
+    texto: "Desconto da loja sai do seu preço, então o anúncio sobe para a meta continuar valendo. Desconto da plataforma fica anotado e não muda a comissão.",
+  },
+  {
+    modo: "ideal",
+    alvo: "despesas",
+    titulo: "Gastos à parte",
+    texto: "Ads, afiliados, gestor ou antecipação, se existirem. Cada um pode ser um percentual ou um valor fixo, e você escolhe sobre o que ele incide.",
+  },
+  {
+    modo: "ideal",
+    alvo: "calcular",
+    titulo: "Calcular o preço",
+    texto: "Junta custo, taxas e lucro desejado e devolve o preço do anúncio.",
+  },
+  {
+    modo: "ideal",
+    alvo: "resultado",
+    titulo: "O que aparece",
+    texto: "Preço, repasse da plataforma e lucro ficam separados. Repasse é o que a loja devolve. Lucro ainda tira imposto, produto e gastos pagos por fora.",
+  },
+  {
+    modo: "lucro",
+    alvo: "anuncio",
+    titulo: "Preço publicado",
+    texto: "O valor que o cliente vê, antes do desconto da loja. Ao lado, o desconto que você banca e o desconto da plataforma.",
+  },
+  {
+    modo: "lucro",
+    alvo: "mercados",
+    titulo: "A mesma loja",
+    texto: "A plataforma desta venda. Trocar aqui muda as taxas usadas para ver o que sobra.",
+  },
+  {
+    modo: "lucro",
+    alvo: "custo",
+    titulo: "Custo e kit",
+    texto: "O gasto de uma unidade e quantas peças vão no anúncio. Sem o custo, o lucro não fecha.",
+  },
+  {
+    modo: "lucro",
+    alvo: "embalagem",
+    titulo: "Embalagem do kit",
+    texto: "Gasto extra só do conjunto. Vazio vale zero.",
+  },
+  {
+    modo: "lucro",
+    alvo: "imposto",
+    titulo: "Imposto desta conta",
+    texto: "A alíquota que sai desta venda. Para mudar nome, CNPJ ou a base, use o +.",
+  },
+  {
+    modo: "lucro",
+    alvo: "taxas",
+    titulo: "Taxas da loja",
+    texto: "Comissão, tarifa e frete descontados deste preço. Em branco, vale a tabela da plataforma.",
+  },
+  {
+    modo: "lucro",
+    alvo: "meta-lucro",
+    titulo: "Para comparar",
+    texto: "Um lucro em reais só para ver se a venda chegou nele. Não muda o preço que você digitou.",
+  },
+  {
+    modo: "lucro",
+    alvo: "meta-avancada",
+    titulo: "Margem ou retorno",
+    texto: "A mesma comparação em percentual: sobre o preço da venda ou sobre o custo.",
+  },
+  {
+    modo: "lucro",
+    alvo: "despesas",
+    titulo: "Gastos à parte",
+    texto: "Ads, afiliados, gestor ou antecipação entram no que sobra, se você usar.",
+  },
+  {
+    modo: "lucro",
+    alvo: "calcular",
+    titulo: "Ver o lucro",
+    texto: "Mostra o que resta desse preço depois das taxas, do imposto e do custo.",
+  },
+  {
+    modo: "lucro",
+    alvo: "resultado",
+    titulo: "O que sobrou",
+    texto: "Repasse da plataforma e lucro desta venda, lado a lado.",
+  },
+  {
+    modo: "custo",
+    alvo: "nome-produto",
+    titulo: "Nome",
+    texto: "Como você vai achar este produto depois, na lista.",
+  },
+  {
+    modo: "custo",
+    alvo: "composicao",
+    titulo: "Como o custo é feito",
+    texto: "Fabricação soma materiais. Revenda usa o preço de compra. Os dois juntos só quando o produto tem componentes e também uma compra. Não conte a mesma peça nas duas partes.",
+  },
+  {
+    modo: "custo",
+    alvo: "materiais",
+    titulo: "Materiais",
+    texto: "Cada linha é um material ou componente: o que é e quanto custa em uma unidade.",
+    custoCompleto: true,
+  },
+  {
+    modo: "custo",
+    alvo: "aquisicao",
+    titulo: "Compra",
+    texto: "Quanto você paga para comprar uma unidade, quando o produto é revenda.",
+    custoCompleto: true,
+  },
+  {
+    modo: "custo",
+    alvo: "outros",
+    titulo: "Outros gastos",
+    texto: "Mão de obra, serviço ou qualquer gasto que não seja material nem compra. Um valor por unidade.",
+    custoCompleto: true,
+  },
+  {
+    modo: "custo",
+    alvo: "perda",
+    titulo: "Perda e embalagem",
+    texto: "Perda é o percentual que não vira venda, de zero até menos de 100. A embalagem entra depois, no valor de uma unidade.",
+    custoCompleto: true,
+  },
+  {
+    modo: "custo",
+    alvo: "custo-resultado",
+    titulo: "Custo da unidade",
+    texto: "Salvar guarda o produto. Usar nas calculadoras leva esse custo para Preço e Lucro.",
+    custoCompleto: true,
+  },
+  {
+    modo: "custo",
+    alvo: "guardar",
+    titulo: "O botão +",
+    texto: "Abre o que fica salvo: o item, o imposto só deste produto e o imposto da empresa.",
+  },
+  {
+    modo: "custo",
+    alvo: "guardar-item",
+    titulo: "O item",
+    texto: "Nome do produto e o custo de uma unidade, já com a embalagem.",
+    guardar: "item",
+  },
+  {
+    modo: "custo",
+    alvo: "guardar-item-imposto",
+    titulo: "Imposto do item",
+    texto: "Alíquota só deste produto. Use zero se ele não tiver imposto. Pode ser diferente da alíquota da empresa.",
+    guardar: "item-imposto",
+  },
+  {
+    modo: "custo",
+    alvo: "guardar-empresa",
+    titulo: "Imposto da empresa",
+    texto: "Nome, CNPJ se já tiver, alíquota e se o imposto incide na venda ou na nota. Salvar na lista reaproveita isso em outros itens.",
+    guardar: "empresa",
+  },
 ];
 
 export function Tutorial({
@@ -161,7 +339,7 @@ export function Tutorial({
     else setPasso((valor) => valor + 1);
   }
 
-  const cartaoAbaixo = caixa ? caixa.top + caixa.height + 16 + 168 < window.innerHeight : true;
+  const cartaoAbaixo = caixa ? caixa.top + caixa.height + 16 + 220 < window.innerHeight : true;
   const estiloFuro = caixa
     ? { top: caixa.top - 8, left: caixa.left - 8, width: caixa.width + 16, height: caixa.height + 16 }
     : undefined;
@@ -182,7 +360,7 @@ export function Tutorial({
             ? {
                 top: cartaoAbaixo ? caixa.top + caixa.height + 14 : undefined,
                 bottom: cartaoAbaixo ? undefined : window.innerHeight - caixa.top + 14,
-                left: Math.min(Math.max(16, caixa.left), Math.max(16, window.innerWidth - 336)),
+                left: Math.min(Math.max(16, caixa.left), Math.max(16, window.innerWidth - 396)),
               }
             : undefined
         }

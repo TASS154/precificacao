@@ -15,7 +15,7 @@ function numeroOpcional(texto: string): number {
 export function resolver(form: Formulario, modo: "ideal" | "lucro"): Resolvido {
   const motivos: string[] = [];
   const custo = parseNumero(form.custoUnitario);
-  if (custo == null) motivos.push("Informe o custo unitário ou carregue um produto salvo.");
+  if (custo == null) motivos.push("Informe o custo.");
   const quantidade = parseNumero(form.quantidade);
   if (quantidade == null || !Number.isInteger(quantidade) || quantidade < 1) {
     motivos.push("A quantidade do kit precisa ser um número inteiro a partir de 1.");
@@ -51,7 +51,7 @@ export function resolver(form: Formulario, modo: "ideal" | "lucro"): Resolvido {
     return { motivos: ["A soma dos impostos precisa ficar abaixo de 100%."], meta };
   }
   if (form.impostoBase === "nota" && form.marketplace !== "temu" && parseNumero(form.valorNota) == null) {
-    return { motivos: ["Informe o valor da nota fiscal. A base tributável deste imposto é a nota."], meta };
+    return { motivos: ["Informe o valor da nota."], meta };
   }
 
   const entrada: EntradaResolvida = {

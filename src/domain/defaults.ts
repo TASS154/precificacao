@@ -84,31 +84,31 @@ export const FONTES: Record<
   shopee: {
     status: "Referência",
     vigencia: "Tarifa de outubro de 2026, consulta em 27/10/2026",
-    nota: "A página oficial não estava legível na pesquisa. Confira a tabela no painel antes de fixar o preço.",
+    nota: "Confira a tabela da sua conta.",
   },
   mercadolivre: {
     status: "Referência",
     vigencia: "Papelaria e Envios, consulta em 27/10/2026",
-    nota: "Comissão de papelaria e a tabela de peso são fontes secundárias. Confira subcategoria, reputação e simulador da conta.",
+    nota: "Confira comissão e frete na sua conta.",
   },
   tiktok: {
     status: "Oficial",
     vigencia: "Comissão desde 15/07/2026",
-    nota: "A base é o preço depois do desconto da loja e antes do desconto da plataforma. O programa de envio tem teto de R$ 50.",
+    nota: "Envio com teto de R$ 50.",
   },
   shein: {
     status: "Oficial",
     vigencia: "Pedidos criados após 01/03/2026",
-    nota: "Papelaria e demais categorias: 18%. O frete não está dentro dessa comissão.",
+    nota: "Frete à parte da comissão.",
   },
   temu: {
     status: "Oficial",
     vigencia: "Vendedor local brasileiro, consulta em 27/10/2026",
-    nota: "Comissão anunciada de 0%. O preço-base, o preço exibido e a nota fiscal podem ser diferentes.",
+    nota: "Preço, nota e preço exibido podem ser diferentes.",
   },
   magalu: {
     status: "Contratual",
     vigencia: "Consulta em 27/10/2026",
-    nota: "A comissão e o custo fixo dependem do contrato. 18% é referência de notícia, não uma tarifa confirmada de papelaria.",
+    nota: "Comissão e custo fixo vêm do contrato.",
   },
 };

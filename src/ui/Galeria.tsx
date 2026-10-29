@@ -118,7 +118,7 @@ export function Galeria({
           ))}
         </div>
       ) : (
-        <p className="apoio galeria-vazia">Nenhum produto salvo. Use + para guardar o custo e o imposto.</p>
+        <p className="apoio galeria-vazia">Nenhum produto salvo.</p>
       )}
 
       {simulacoes.length ? (
@@ -229,7 +229,7 @@ export function GuardarProduto({
     }
     if (imposto.base === "nota" && !notaNaTemu && (nota == null || nota < 0)) {
       setParte("item-imposto");
-      setErro("Informe o valor da nota fiscal. A base tributável deste imposto é a nota.");
+      setErro("Informe o valor da nota.");
       return;
     }
     if (imposto.extras.some((item) => parseNumero(item.aliquota) == null)) {
@@ -259,7 +259,7 @@ export function GuardarProduto({
         {parte === "item" ? (
           <>
             <Campo label="Nome do produto" value={nome} onChange={setNome} inputMode="text" />
-            <Campo label="Custo" value={custo} onChange={setCusto} hint="Custo unitário, já com a embalagem dele." />
+            <Campo label="Custo" value={custo} onChange={setCusto} />
           </>
         ) : null}
         {parte === "item-imposto" ? (

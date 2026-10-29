@@ -147,7 +147,7 @@ function taxasShopee(
     tarifaPercentual = true;
     limite = null;
     anterior = null;
-    avisos.push("A tarifa abaixo de R$ 9,00 é uma exceção. Confira no painel da Shopee.");
+    avisos.push("Confira a tarifa abaixo de R$ 9 na Shopee.");
   } else if (centavos <= 7999) {
     nome = "R$ 9,00 a R$ 79,99";
     comissao = 0.2;
@@ -188,7 +188,7 @@ function taxasShopee(
   ];
   if (entrada.shopee.campanhaDestaque) {
     linhas.push(linha("campanha", "Campanha de destaque 3,5%", preco * 0.035, "plataforma", true));
-    avisos.push("Campanha de destaque incluída: 3,5% sobre o preço efetivo.");
+    avisos.push("Campanha de destaque: 3,5%.");
   }
 
   const taxaNova = tarifaPercentual
@@ -217,13 +217,13 @@ function taxasMl(entrada: EntradaResolvida, preco: number, bloqueios: string[], 
   linhas.push(linha("comissao", `Comissão ${roundPercent(ml.comissao)}%`, preco * comissao, "plataforma", true));
   if (ml.comissaoManual) avisos.push("Comissão do Mercado Livre alterada manualmente.");
   if (ml.reputacao === "outra") {
-    avisos.push("A tabela de Envios é referência para reputação verde, sem reputação ou MercadoLíder.");
+    avisos.push("Tabela de envio é uma referência.");
   }
 
   const peso = pesoCobrado(ml);
   const modoTabela = ml.logistica === "envios" || ml.logistica === "coleta" || ml.logistica === "agencia" || ml.logistica === "full";
   if (ml.logistica === "coleta" || ml.logistica === "agencia" || ml.logistica === "full") {
-    avisos.push("Coleta, Agência e Full usam a tabela de Envios como referência. Confira no simulador da conta.");
+    avisos.push("Confira o frete na sua conta.");
   }
 
   if (modoTabela) {
@@ -365,7 +365,7 @@ function taxasShein(entrada: EntradaResolvida, preco: number, bloqueios: string[
 function taxasTemu(entrada: EntradaResolvida, bloqueios: string[], avisos: string[]): { linhas: Linha[]; faixa: string; baseImposto?: number } {
   const linhas: Linha[] = [];
   if (entrada.temu.envioElegivel) {
-    avisos.push("Envio considerado sem cobrança para pedido elegível ao Temu Intelligent Shipping.");
+    avisos.push("Envio sem cobrança.");
   } else {
     const frete = freteInformado(
       entrada.temu.frete,
@@ -377,7 +377,7 @@ function taxasTemu(entrada: EntradaResolvida, bloqueios: string[], avisos: strin
     if (frete != null && frete > 0) linhas.push(linha("frete", "Frete informado por você", frete, "logistica", false));
   }
   if (!entrada.temu.notaIgualPreco && entrada.temu.valorNota == null) {
-    bloqueios.push("Informe o valor da nota fiscal. Na Temu ele pode ser diferente do preço-base.");
+    bloqueios.push("Informe o valor da nota.");
   }
   if (entrada.temu.precoExibido != null) {
     avisos.push(`Preço exibido ao consumidor guardado à parte: R$ ${entrada.temu.precoExibido.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}.`);
@@ -392,7 +392,7 @@ function taxasTemu(entrada: EntradaResolvida, bloqueios: string[], avisos: strin
 function taxasMagalu(entrada: EntradaResolvida, preco: number, bloqueios: string[], avisos: string[]): { linhas: Linha[]; faixa: string } {
   const linhas: Linha[] = [];
   if (entrada.magalu.comissao == null) {
-    bloqueios.push("Informe a comissão contratada do Magalu. Ela não entra como zero automaticamente.");
+    bloqueios.push("Informe a comissão.");
   } else if (entrada.magalu.comissao < 0) {
     bloqueios.push("A comissão do Magalu não pode ser negativa.");
   } else {
@@ -401,16 +401,16 @@ function taxasMagalu(entrada: EntradaResolvida, preco: number, bloqueios: string
     );
   }
   if (entrada.magalu.custoFixo == null) {
-    bloqueios.push("Informe o custo fixo por pedido do Magalu. O valor público não foi localizado.");
+    bloqueios.push("Informe o custo fixo por pedido.");
   } else if (entrada.magalu.custoFixo < 0) {
     bloqueios.push("O custo fixo do Magalu não pode ser negativo.");
   } else {
     linhas.push(linha("fixo", "Custo fixo por pedido", entrada.magalu.custoFixo, "plataforma", true));
   }
   if (entrada.magalu.promocaoNovo) {
-    avisos.push("Promoção de novo cadastro: vale por 3 meses ou até R$ 100 mil em vendas.");
+    avisos.push("Condição de novo cadastro.");
   } else if (entrada.magalu.comissao === 18) {
-    avisos.push("Os 18% do Magalu são referência de notícia. Confirme a comissão no contrato.");
+    avisos.push("Confirme a comissão no contrato.");
   }
   const frete = freteInformado(
     entrada.magalu.frete,
@@ -457,7 +457,7 @@ function calcularBruto(entrada: EntradaResolvida): Bruto & { avisoFaixa?: AvisoF
 
   if (!(precoEfetivo >= 0)) bloqueios.push("O preço efetivo precisa ser zero ou positivo.");
   if (entrada.descontoPlataforma > 0) {
-    avisos.push("O desconto da plataforma fica fora da comissão e do preço efetivo.");
+    avisos.push("Desconto da plataforma fora da comissão.");
   }
 
   const quantidade = Number.isInteger(entrada.quantidade) && entrada.quantidade > 0 ? entrada.quantidade : 0;
@@ -497,17 +497,17 @@ function calcularBruto(entrada: EntradaResolvida): Bruto & { avisoFaixa?: AvisoF
   }
 
   let impostoBase = precoEfetivo;
-  let obsImposto = "Sobre o preço efetivo, não sobre o repasse";
+  let obsImposto = "Sobre a venda.";
   if (entrada.impostoBase === "nota" && entrada.marketplace !== "temu") {
     if (entrada.valorNota == null || entrada.valorNota < 0) {
-      bloqueios.push("Informe o valor da nota fiscal. A base tributável deste imposto é a nota.");
+      bloqueios.push("Informe o valor da nota.");
     } else {
       impostoBase = entrada.valorNota;
-      obsImposto = "Sobre o valor da nota, não sobre o repasse";
+      obsImposto = "Sobre a nota.";
     }
   } else if (baseImposto != null) {
     impostoBase = baseImposto;
-    obsImposto = "Sobre o valor da nota, não sobre o repasse";
+    obsImposto = "Sobre a nota.";
   }
   linhas.push(
     linha(
