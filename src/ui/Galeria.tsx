@@ -182,7 +182,7 @@ export function GuardarProduto({
   notaNaTemu: boolean;
   partePedido?: "item" | "item-imposto" | "empresa" | null;
   onFechar: () => void;
-  onGuardar: (dados: { nome: string; custo: number; imposto: ImpostoEdicao }) => void;
+  onGuardar: (dados: { nome: string; custo: number; imposto: ImpostoEdicao; tipoEmpresa: string; aliquotaEmpresa: string }) => void;
   onSalvarLista: (imposto: ImpostoEdicao) => string | null;
 }) {
   const [nome, setNome] = useState(inicial.nome);
@@ -190,6 +190,7 @@ export function GuardarProduto({
   const [imposto, setImposto] = useState(inicial.imposto);
   const [aliquotaEmpresa, setAliquotaEmpresa] = useState(inicial.imposto.aliquota);
   const [aliquotaItem, setAliquotaItem] = useState(inicial.imposto.aliquota);
+  const [tipoItem, setTipoItem] = useState(inicial.imposto.nome);
   const [erro, setErro] = useState("");
   const [parte, setParte] = useState<"item" | "item-imposto" | "empresa">(partePedido ?? "item");
 
@@ -212,14 +213,14 @@ export function GuardarProduto({
       setErro("Informe o custo do produto.");
       return;
     }
-    if (aliquotaNumero == null || aliquotaNumero < 0 || aliquotaNumero >= 100) {
+    if (!tipoItem.trim() || aliquotaNumero == null || aliquotaNumero < 0 || aliquotaNumero >= 100) {
       setParte("item-imposto");
-      setErro("Informe a alíquota do item. Use 0 se não houver.");
+      setErro("Escolha o tipo e a alíquota do item. Use 0 se não houver imposto.");
       return;
     }
     if (!imposto.nome.trim() || aliquotaDaEmpresa == null || aliquotaDaEmpresa < 0 || aliquotaDaEmpresa >= 100) {
       setParte("empresa");
-      setErro("Informe o nome e a alíquota da empresa.");
+      setErro("Escolha o tipo e a alíquota da empresa.");
       return;
     }
     if (!cnpjCompleto(imposto.cnpj)) {
@@ -237,7 +238,13 @@ export function GuardarProduto({
       setErro("Informe a alíquota de cada imposto extra.");
       return;
     }
-    onGuardar({ nome: nome.trim(), custo: custoNumero, imposto: { ...imposto, aliquota: aliquotaItem } });
+    onGuardar({
+      nome: nome.trim(),
+      custo: custoNumero,
+      imposto: { ...imposto, nome: tipoItem, aliquota: aliquotaItem },
+      tipoEmpresa: imposto.nome,
+      aliquotaEmpresa,
+    });
   }
 
   return (
@@ -266,8 +273,10 @@ export function GuardarProduto({
           <ImpostoItem
             valor={imposto}
             aliquota={aliquotaItem}
+            tipo={tipoItem}
             notaNaTemu={notaNaTemu}
             onAliquota={setAliquotaItem}
+            onTipo={setTipoItem}
             onChange={(parcial) => setImposto((atual) => ({ ...atual, ...parcial }))}
           />
         ) : null}
@@ -280,7 +289,10 @@ export function GuardarProduto({
               setAliquotaEmpresa(valor);
               setAliquotaItem((atual) => (atual === aliquotaEmpresa ? valor : atual));
             }}
-            onChange={(parcial) => setImposto((atual) => ({ ...atual, ...parcial }))}
+            onChange={(parcial) => {
+              if (parcial.nome != null && tipoItem === imposto.nome) setTipoItem(parcial.nome);
+              setImposto((atual) => ({ ...atual, ...parcial }));
+            }}
             onSalvarLista={() => {
               const id = onSalvarLista({ ...imposto, aliquota: aliquotaEmpresa });
               if (id) setImposto((atual) => ({ ...atual, presetId: id }));

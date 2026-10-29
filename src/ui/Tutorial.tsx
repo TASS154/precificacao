@@ -219,14 +219,14 @@ const PASSOS: Passo[] = [
     modo: "custo",
     alvo: "guardar-item-imposto",
     titulo: "Imposto do item",
-    texto: "Alíquota só deste produto. Use zero se ele não tiver imposto. Pode ser diferente da alíquota da empresa.",
+    texto: "Escolha o tipo e a alíquota só deste produto. Use zero se ele não tiver imposto. Pode ser diferente do imposto da empresa.",
     guardar: "item-imposto",
   },
   {
     modo: "custo",
     alvo: "guardar-empresa",
     titulo: "Imposto da empresa",
-    texto: "Nome, CNPJ se já tiver, alíquota e se o imposto incide na venda ou na nota. Salvar na lista reaproveita isso em outros itens.",
+    texto: "Escolha o tipo, o CNPJ se já tiver, a alíquota e se o imposto incide na venda ou na nota. Salvar na lista reaproveita isso em outros itens.",
     guardar: "empresa",
   },
 ];

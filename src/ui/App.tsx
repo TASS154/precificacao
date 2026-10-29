@@ -130,7 +130,7 @@ export function App() {
   function salvarLista(imposto: ImpostoEdicao): string | null {
     const montado = presetDaEdicao(imposto, banco.preferencias);
     if (!montado) {
-      setAvisoSalvo("Informe o nome e a alíquota.");
+      setAvisoSalvo("Escolha o tipo e a alíquota.");
       return null;
     }
     setBanco((atual) => ({ ...atual, preferencias: preferenciaDoImposto(atual.preferencias, montado.preset) }));
@@ -231,7 +231,7 @@ export function App() {
     setGuardarAberto(true);
   }
 
-  function guardar(dados: { nome: string; custo: number; imposto: ImpostoEdicao }) {
+  function guardar(dados: { nome: string; custo: number; imposto: ImpostoEdicao; tipoEmpresa: string; aliquotaEmpresa: string }) {
     const extras = extrasNumericos(dados.imposto.extras, parseNumero);
     const aliquota = parseNumero(dados.imposto.aliquota);
     if (extras == null || aliquota == null) return;
@@ -247,7 +247,7 @@ export function App() {
     } else {
       produto = produtoSimples(existente?.id ?? rascunho.id ?? crypto.randomUUID(), dados.nome, dados.custo);
     }
-    const montado = presetDaEdicao(dados.imposto, banco.preferencias);
+    const montado = presetDaEdicao({ ...dados.imposto, nome: dados.tipoEmpresa, aliquota: dados.aliquotaEmpresa }, banco.preferencias);
     produto = aplicarImpostoNoProduto(produto, {
       presetId: montado?.preset.id ?? dados.imposto.presetId,
       nome: dados.imposto.nome,

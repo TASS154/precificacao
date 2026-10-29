@@ -1,5 +1,21 @@
 import type { BaseTributavel, Formulario, ImpostoExtra, Preferencias, PresetImposto, Produto } from "./types";
 
+export const TIPOS_IMPOSTO = [
+  "Simples Nacional",
+  "Lucro presumido",
+  "Lucro real",
+  "MEI",
+  "ICMS",
+  "ISS",
+  "PIS/COFINS",
+  "IPI",
+] as const;
+
+export function tipoDeImposto(nome: string): (typeof TIPOS_IMPOSTO)[number] | "outro" {
+  const limpo = nome.trim().toLocaleLowerCase("pt-BR");
+  return TIPOS_IMPOSTO.find((tipo) => tipo.toLocaleLowerCase("pt-BR") === limpo) ?? "outro";
+}
+
 export interface ImpostoEdicao {
   presetId: string | null;
   nome: string;

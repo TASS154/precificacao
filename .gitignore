@@ -3,5 +3,6 @@ dist
 .DS_Store
 *.local
 .firebase/
+.vercel/
 firebase-debug.log
 firestore.analysis.md

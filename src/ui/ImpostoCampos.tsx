@@ -1,6 +1,43 @@
+import { useEffect, useState } from "react";
 import type { BaseTributavel, ImpostoExtra, PresetImposto } from "../domain/types";
-import { digitosCnpj, mascaraCnpj, type ImpostoEdicao } from "../domain/imposto";
+import { digitosCnpj, mascaraCnpj, TIPOS_IMPOSTO, tipoDeImposto, type ImpostoEdicao } from "../domain/imposto";
 import { Campo } from "./Campo";
+
+export function TipoImposto({ nome, onChange }: { nome: string; onChange: (nome: string) => void }) {
+  const [outro, setOutro] = useState(() => tipoDeImposto(nome) === "outro");
+
+  useEffect(() => {
+    setOutro(tipoDeImposto(nome) === "outro");
+  }, [nome]);
+
+  return (
+    <>
+      <label className="campo">
+        <span className="rotulo">Tipo de imposto</span>
+        <select
+          value={outro ? "outro" : nome}
+          onChange={(evento) => {
+            if (evento.target.value === "outro") {
+              setOutro(true);
+              onChange("");
+              return;
+            }
+            setOutro(false);
+            onChange(evento.target.value);
+          }}
+        >
+          {TIPOS_IMPOSTO.map((tipo) => (
+            <option key={tipo} value={tipo}>
+              {tipo}
+            </option>
+          ))}
+          <option value="outro">Outro</option>
+        </select>
+      </label>
+      {outro ? <Campo label="Nome" value={nome} onChange={onChange} inputMode="text" /> : null}
+    </>
+  );
+}
 
 export function ImpostoEmpresa({
   valor,
@@ -46,23 +83,19 @@ export function ImpostoEmpresa({
           ))}
         </select>
       </label>
-      <div className="dupla">
-        <Campo
-          label="Nome"
-          value={valor.nome}
-          onChange={(nome) => {
-            const selecionado = presets.find((item) => item.id === valor.presetId);
-            onChange(selecionado && selecionado.nome !== nome ? { nome, presetId: null } : { nome });
-          }}
-          inputMode="text"
-        />
-        <Campo
+      <TipoImposto
+        nome={valor.nome}
+        onChange={(nome) => {
+          const selecionado = presets.find((item) => item.id === valor.presetId);
+          onChange(selecionado && selecionado.nome !== nome ? { nome, presetId: null } : { nome });
+        }}
+      />
+      <Campo
           label="CNPJ"
           value={mascaraCnpj(valor.cnpj)}
           onChange={(cnpj) => onChange({ cnpj: digitosCnpj(cnpj) })}
           inputMode="numeric"
         />
-      </div>
       <div className="dupla">
         <Campo
           label="Alíquota (%)"
@@ -89,14 +122,18 @@ export function ImpostoEmpresa({
 export function ImpostoItem({
   valor,
   aliquota,
+  tipo,
   notaNaTemu,
   onAliquota,
+  onTipo,
   onChange,
 }: {
   valor: ImpostoEdicao;
   aliquota: string;
+  tipo: string;
   notaNaTemu: boolean;
   onAliquota: (aliquota: string) => void;
+  onTipo: (tipo: string) => void;
   onChange: (parcial: Partial<ImpostoEdicao>) => void;
 }) {
   function extras(proximos: ImpostoExtra[]) {
@@ -105,6 +142,7 @@ export function ImpostoItem({
 
   return (
     <>
+      <TipoImposto nome={tipo} onChange={onTipo} />
       <Campo label="Alíquota deste item (%)" value={aliquota} onChange={onAliquota} />
       {valor.base === "nota" && notaNaTemu ? (
         <p className="nota">Na Temu, use a nota das regras da plataforma.</p>
