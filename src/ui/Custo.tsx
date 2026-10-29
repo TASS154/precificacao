@@ -184,7 +184,7 @@ export function Custo({
               if (produto) {
                 onChange({ ...rascunho, id: produto.id });
                 onSalvar(produto);
-                setAviso("Produto salvo neste navegador.");
+                setAviso("Produto salvo.");
               }
             }}
           >

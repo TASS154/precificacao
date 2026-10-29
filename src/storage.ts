@@ -26,7 +26,7 @@ export function formularioCompleto(parcial?: Partial<Formulario>): Formulario {
   };
 }
 
-function preferenciasCompletas(parcial?: Partial<Preferencias>): Preferencias {
+export function preferenciasCompletas(parcial?: Partial<Preferencias>): Preferencias {
   const base = preferenciasPadrao();
   return {
     ...base,

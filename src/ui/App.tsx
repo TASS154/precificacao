@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { User } from "firebase/auth";
 import type { BancoLocal, Cotacao, Formulario, Produto, SimulacaoSalva } from "../domain/types";
 import { parseNumero } from "../domain/money";
+import { carregarNuvem, entrarComGoogle, mesclarBancos, observarSessao, sairDaConta, salvarNuvem } from "../nuvem";
 import { carregarBanco, formularioCompleto, persistirBanco } from "../storage";
 import { type Aba } from "./Abas";
 import { Custo, previaDoRascunho, produtoDoRascunho, rascunhoDoProduto, rascunhoVazio, type RascunhoCusto } from "./Custo";
@@ -17,10 +19,55 @@ export function App() {
   const [galeriaAberta, setGaleriaAberta] = useState(false);
   const [guardarAberto, setGuardarAberto] = useState(false);
   const [guardarInicial, setGuardarInicial] = useState({ nome: "", custo: "", impostoNome: "", impostoAliquota: "" });
+  const [usuario, setUsuario] = useState<User | null>(null);
+  const [nuvemPronta, setNuvemPronta] = useState(false);
+  const [erroNuvem, setErroNuvem] = useState("");
+  const bancoRef = useRef(banco);
+  bancoRef.current = banco;
 
   useEffect(() => {
     persistirBanco(banco);
   }, [banco]);
+
+  useEffect(() => {
+    return observarSessao(async (conta) => {
+      setUsuario(conta);
+      setNuvemPronta(false);
+      if (!conta) {
+        setNuvemPronta(true);
+        return;
+      }
+      try {
+        const remoto = await carregarNuvem(conta.uid);
+        if (remoto) setBanco(mesclarBancos(bancoRef.current, remoto));
+        else await salvarNuvem(conta.uid, bancoRef.current);
+        setErroNuvem("");
+      } catch {
+        setErroNuvem("Não foi possível sincronizar a conta.");
+      } finally {
+        setNuvemPronta(true);
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!usuario || !nuvemPronta) return;
+    const timer = window.setTimeout(() => {
+      salvarNuvem(usuario.uid, banco).catch(() => setErroNuvem("Não foi possível salvar na conta."));
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [banco, usuario, nuvemPronta]);
+
+  async function entrar() {
+    setErroNuvem("");
+    try {
+      await entrarComGoogle();
+    } catch (erro) {
+      const codigo = erro && typeof erro === "object" && "code" in erro ? String(erro.code) : "";
+      if (codigo === "auth/popup-closed-by-user" || codigo === "auth/cancelled-popup-request") return;
+      setErroNuvem("Não foi possível entrar com Google.");
+    }
+  }
 
   function patchForm(updater: (form: Formulario) => Formulario) {
     setBanco((atual) => ({ ...atual, formulario: updater(atual.formulario) }));
@@ -119,7 +166,7 @@ export function App() {
     salvarProduto(produto);
     usarProduto(produto);
     setGuardarAberto(false);
-    setAvisoSalvo("Produto guardado neste navegador.");
+    setAvisoSalvo(usuario ? "Produto guardado na conta." : "Produto guardado neste navegador.");
   }
 
   function salvarSimulacao(nome: string, calculadora: "ideal" | "lucro", cotacao: Cotacao) {
@@ -140,11 +187,28 @@ export function App() {
       },
     };
     setBanco((atual) => ({ ...atual, simulacoes: [simulacao, ...atual.simulacoes] }));
-    setAvisoSalvo("Simulação salva neste navegador.");
+    setAvisoSalvo(usuario ? "Simulação salva na conta." : "Simulação salva neste navegador.");
   }
 
   return (
     <div className="app">
+      <div className="conta">
+        <span className="conta-nota">
+          {erroNuvem || (usuario ? "Produtos e simulações acompanham esta conta." : "Sem entrar, os dados ficam só neste navegador.")}
+        </span>
+        {usuario ? (
+          <>
+            <span>{usuario.displayName || usuario.email}</span>
+            <button type="button" className="secundario" onClick={() => sairDaConta()}>
+              Sair
+            </button>
+          </>
+        ) : (
+          <button type="button" className="secundario" onClick={entrar}>
+            Entrar com Google
+          </button>
+        )}
+      </div>
       <main>
         {aba === "ideal" || aba === "lucro" ? (
           <Simulador

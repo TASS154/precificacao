@@ -1,0 +1,374 @@
+rules_version = '2';
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: precificacaoUsuarios
+// Document ID: Firebase Auth uid
+// Fields:
+//   - formulario: map (required) - calculadora atual
+//   - preferencias: map (required) - presets e configs padrão
+//   - atualizadoEm: timestamp (required, imutável só no sentido de ser o horário do pedido)
+//
+// Subcollection: precificacaoUsuarios/{uid}/produtos
+// Document ID: id do produto (igual ao campo id)
+// Fields:
+//   - id: string (required, immutable, 1-80)
+//   - nome: string (required, 1-160)
+//   - modo: string fabricacao|revenda|ambos (required)
+//   - materiais: list of {id, descricao, valor} (required, max 20)
+//   - aquisicao: number (required, >= 0)
+//   - outros: list of {id, descricao, valor} (required, max 20)
+//   - perda: number (required, 0 até menos de 100)
+//   - embalagem: number (required, >= 0)
+//   - custoUnitario: number (required, >= 0)
+//   - impostoNome: string (optional, max 80)
+//   - impostoAliquota: number (optional, 0 até menos de 100)
+//   - atualizadoEm: timestamp (required)
+//
+// Subcollection: precificacaoUsuarios/{uid}/simulacoes
+// Document ID: id da simulação
+// Fields:
+//   - id, nome, criadaEm (timestamp, immutable), calculadora, marketplace,
+//     formulario, resumo
+//
+// ===============================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function autenticado() {
+      return request.auth != null;
+    }
+
+    function dono(uid) {
+      return autenticado() && request.auth.uid == uid;
+    }
+
+    function texto(valor, maximo) {
+      return valor is string && valor.size() <= maximo;
+    }
+
+    function textoCheio(valor, maximo) {
+      return valor is string && valor.size() > 0 && valor.size() <= maximo;
+    }
+
+    function numero(valor) {
+      return valor is number && valor >= -1000000000 && valor <= 1000000000;
+    }
+
+    function numeroOuNulo(valor) {
+      return valor == null || numero(valor);
+    }
+
+    function naoNegativo(valor) {
+      return valor is number && valor >= 0 && valor <= 1000000000;
+    }
+
+    function itemCustoValido(item) {
+      return item is map
+        && item.keys().hasOnly(['id', 'descricao', 'valor'])
+        && textoCheio(item.id, 80)
+        && texto(item.descricao, 160)
+        && naoNegativo(item.valor);
+    }
+
+    function listaCustoValida(lista) {
+      return lista is list
+        && lista.size() <= 20
+        && (lista.size() < 1 || itemCustoValido(lista[0]))
+        && (lista.size() < 2 || itemCustoValido(lista[1]))
+        && (lista.size() < 3 || itemCustoValido(lista[2]))
+        && (lista.size() < 4 || itemCustoValido(lista[3]))
+        && (lista.size() < 5 || itemCustoValido(lista[4]))
+        && (lista.size() < 6 || itemCustoValido(lista[5]))
+        && (lista.size() < 7 || itemCustoValido(lista[6]))
+        && (lista.size() < 8 || itemCustoValido(lista[7]))
+        && (lista.size() < 9 || itemCustoValido(lista[8]))
+        && (lista.size() < 10 || itemCustoValido(lista[9]))
+        && (lista.size() < 11 || itemCustoValido(lista[10]))
+        && (lista.size() < 12 || itemCustoValido(lista[11]))
+        && (lista.size() < 13 || itemCustoValido(lista[12]))
+        && (lista.size() < 14 || itemCustoValido(lista[13]))
+        && (lista.size() < 15 || itemCustoValido(lista[14]))
+        && (lista.size() < 16 || itemCustoValido(lista[15]))
+        && (lista.size() < 17 || itemCustoValido(lista[16]))
+        && (lista.size() < 18 || itemCustoValido(lista[17]))
+        && (lista.size() < 19 || itemCustoValido(lista[18]))
+        && (lista.size() < 20 || itemCustoValido(lista[19]));
+    }
+
+    function impostoExtraValido(item) {
+      return item is map
+        && item.keys().hasOnly(['id', 'nome', 'aliquota'])
+        && textoCheio(item.id, 80)
+        && texto(item.nome, 80)
+        && texto(item.aliquota, 20);
+    }
+
+    function listaImpostosValida(lista) {
+      return lista is list
+        && lista.size() <= 10
+        && (lista.size() < 1 || impostoExtraValido(lista[0]))
+        && (lista.size() < 2 || impostoExtraValido(lista[1]))
+        && (lista.size() < 3 || impostoExtraValido(lista[2]))
+        && (lista.size() < 4 || impostoExtraValido(lista[3]))
+        && (lista.size() < 5 || impostoExtraValido(lista[4]))
+        && (lista.size() < 6 || impostoExtraValido(lista[5]))
+        && (lista.size() < 7 || impostoExtraValido(lista[6]))
+        && (lista.size() < 8 || impostoExtraValido(lista[7]))
+        && (lista.size() < 9 || impostoExtraValido(lista[8]))
+        && (lista.size() < 10 || impostoExtraValido(lista[9]));
+    }
+
+    function despesaValida(item) {
+      return item is map
+        && item.keys().hasOnly(['id', 'nome', 'tipo', 'base', 'valor', 'ativa', 'noRepasse'])
+        && textoCheio(item.id, 80)
+        && texto(item.nome, 80)
+        && item.tipo in ['percentual', 'fixo']
+        && item.base in ['preco_efetivo', 'preco_anuncio', 'custo', 'repasse']
+        && numero(item.valor)
+        && item.ativa is bool
+        && item.noRepasse is bool;
+    }
+
+    function listaDespesasValida(lista) {
+      return lista is list
+        && lista.size() <= 20
+        && (lista.size() < 1 || despesaValida(lista[0]))
+        && (lista.size() < 2 || despesaValida(lista[1]))
+        && (lista.size() < 3 || despesaValida(lista[2]))
+        && (lista.size() < 4 || despesaValida(lista[3]))
+        && (lista.size() < 5 || despesaValida(lista[4]))
+        && (lista.size() < 6 || despesaValida(lista[5]))
+        && (lista.size() < 7 || despesaValida(lista[6]))
+        && (lista.size() < 8 || despesaValida(lista[7]))
+        && (lista.size() < 9 || despesaValida(lista[8]))
+        && (lista.size() < 10 || despesaValida(lista[9]))
+        && (lista.size() < 11 || despesaValida(lista[10]))
+        && (lista.size() < 12 || despesaValida(lista[11]))
+        && (lista.size() < 13 || despesaValida(lista[12]))
+        && (lista.size() < 14 || despesaValida(lista[13]))
+        && (lista.size() < 15 || despesaValida(lista[14]))
+        && (lista.size() < 16 || despesaValida(lista[15]))
+        && (lista.size() < 17 || despesaValida(lista[16]))
+        && (lista.size() < 18 || despesaValida(lista[17]))
+        && (lista.size() < 19 || despesaValida(lista[18]))
+        && (lista.size() < 20 || despesaValida(lista[19]));
+    }
+
+    function shopeeValida(item) {
+      return item is map
+        && item.keys().hasOnly(['campanhaDestaque', 'comissaoManual', 'tarifaManual'])
+        && item.campanhaDestaque is bool
+        && numeroOuNulo(item.comissaoManual)
+        && numeroOuNulo(item.tarifaManual);
+    }
+
+    function mlValida(item) {
+      return item is map
+        && item.keys().hasOnly(['anuncio', 'comissao', 'comissaoManual', 'logistica', 'reputacao', 'pesoGramas', 'comprimento', 'largura', 'altura', 'freteManual', 'freteZeroConfirmado', 'armazenagem', 'envioAoFull'])
+        && item.anuncio in ['classico', 'premium']
+        && numero(item.comissao)
+        && item.comissaoManual is bool
+        && item.logistica in ['envios', 'full', 'coleta', 'agencia', 'flex', 'proprio']
+        && item.reputacao in ['verde', 'sem', 'mercadolider', 'outra']
+        && naoNegativo(item.pesoGramas)
+        && naoNegativo(item.comprimento)
+        && naoNegativo(item.largura)
+        && naoNegativo(item.altura)
+        && numeroOuNulo(item.freteManual)
+        && item.freteZeroConfirmado is bool
+        && naoNegativo(item.armazenagem)
+        && naoNegativo(item.envioAoFull);
+    }
+
+    function tiktokValida(item) {
+      return item is map
+        && item.keys().hasOnly(['programaEnvio', 'comissaoManual', 'tarifaManual'])
+        && item.programaEnvio is bool
+        && numeroOuNulo(item.comissaoManual)
+        && numeroOuNulo(item.tarifaManual);
+    }
+
+    function sheinValida(item) {
+      return item is map
+        && item.keys().hasOnly(['categoria', 'novoVendedor', 'comissaoManual', 'frete', 'freteZeroConfirmado'])
+        && item.categoria in ['papelaria', 'vestuario']
+        && item.novoVendedor is bool
+        && numeroOuNulo(item.comissaoManual)
+        && numeroOuNulo(item.frete)
+        && item.freteZeroConfirmado is bool;
+    }
+
+    function temuValida(item) {
+      return item is map
+        && item.keys().hasOnly(['envioElegivel', 'frete', 'freteZeroConfirmado', 'notaIgualPreco', 'valorNota', 'precoExibido'])
+        && item.envioElegivel is bool
+        && numeroOuNulo(item.frete)
+        && item.freteZeroConfirmado is bool
+        && item.notaIgualPreco is bool
+        && numeroOuNulo(item.valorNota)
+        && numeroOuNulo(item.precoExibido);
+    }
+
+    function magaluValida(item) {
+      return item is map
+        && item.keys().hasOnly(['promocaoNovo', 'comissao', 'custoFixo', 'frete', 'freteZeroConfirmado'])
+        && item.promocaoNovo is bool
+        && numeroOuNulo(item.comissao)
+        && numeroOuNulo(item.custoFixo)
+        && numeroOuNulo(item.frete)
+        && item.freteZeroConfirmado is bool;
+    }
+
+    function configsValidas(item) {
+      return item is map
+        && item.keys().hasOnly(['shopee', 'ml', 'tiktok', 'shein', 'temu', 'magalu'])
+        && shopeeValida(item.shopee)
+        && mlValida(item.ml)
+        && tiktokValida(item.tiktok)
+        && sheinValida(item.shein)
+        && temuValida(item.temu)
+        && magaluValida(item.magalu);
+    }
+
+    function formularioValido(item) {
+      return item is map
+        && item.keys().hasOnly(['marketplace', 'nomeProduto', 'produtoId', 'custoOrigem', 'custoUnitario', 'quantidade', 'embalagemKit', 'descontoLoja', 'descontoPlataforma', 'precoAnuncio', 'metaLucro', 'metaMargem', 'metaRetorno', 'referencia', 'impostoNome', 'impostoAliquota', 'impostosExtras', 'despesas', 'configs'])
+        && item.marketplace in ['shopee', 'mercadolivre', 'tiktok', 'shein', 'temu', 'magalu']
+        && texto(item.nomeProduto, 160)
+        && (item.produtoId == null || texto(item.produtoId, 80))
+        && numeroOuNulo(item.custoOrigem)
+        && texto(item.custoUnitario, 40)
+        && texto(item.quantidade, 20)
+        && texto(item.embalagemKit, 40)
+        && texto(item.descontoLoja, 20)
+        && texto(item.descontoPlataforma, 20)
+        && texto(item.precoAnuncio, 40)
+        && texto(item.metaLucro, 40)
+        && texto(item.metaMargem, 20)
+        && texto(item.metaRetorno, 20)
+        && item.referencia in ['lucro', 'margem', 'retorno']
+        && texto(item.impostoNome, 80)
+        && texto(item.impostoAliquota, 20)
+        && listaImpostosValida(item.impostosExtras)
+        && listaDespesasValida(item.despesas)
+        && configsValidas(item.configs);
+    }
+
+    function presetValido(item) {
+      return item is map
+        && item.keys().hasOnly(['id', 'nome', 'aliquota'])
+        && textoCheio(item.id, 80)
+        && texto(item.nome, 80)
+        && item.aliquota is number
+        && item.aliquota >= 0
+        && item.aliquota < 100;
+    }
+
+    function listaPresetsValida(lista) {
+      return lista is list
+        && lista.size() <= 15
+        && lista.size() > 0
+        && presetValido(lista[0])
+        && (lista.size() < 2 || presetValido(lista[1]))
+        && (lista.size() < 3 || presetValido(lista[2]))
+        && (lista.size() < 4 || presetValido(lista[3]))
+        && (lista.size() < 5 || presetValido(lista[4]))
+        && (lista.size() < 6 || presetValido(lista[5]))
+        && (lista.size() < 7 || presetValido(lista[6]))
+        && (lista.size() < 8 || presetValido(lista[7]))
+        && (lista.size() < 9 || presetValido(lista[8]))
+        && (lista.size() < 10 || presetValido(lista[9]))
+        && (lista.size() < 11 || presetValido(lista[10]))
+        && (lista.size() < 12 || presetValido(lista[11]))
+        && (lista.size() < 13 || presetValido(lista[12]))
+        && (lista.size() < 14 || presetValido(lista[13]))
+        && (lista.size() < 15 || presetValido(lista[14]));
+    }
+
+    function preferenciasValidas(item) {
+      return item is map
+        && item.keys().hasOnly(['configs', 'impostoNome', 'impostoAliquota', 'presetsImposto'])
+        && configsValidas(item.configs)
+        && texto(item.impostoNome, 80)
+        && texto(item.impostoAliquota, 20)
+        && listaPresetsValida(item.presetsImposto);
+    }
+
+    function estadoValido() {
+      return request.resource.data.keys().hasOnly(['formulario', 'preferencias', 'atualizadoEm'])
+        && formularioValido(request.resource.data.formulario)
+        && preferenciasValidas(request.resource.data.preferencias)
+        && request.resource.data.atualizadoEm == request.time;
+    }
+
+    function produtoValido(produtoId) {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['id', 'nome', 'modo', 'materiais', 'aquisicao', 'outros', 'perda', 'embalagem', 'custoUnitario', 'impostoNome', 'impostoAliquota', 'atualizadoEm'])
+        && data.id == produtoId
+        && textoCheio(data.id, 80)
+        && textoCheio(data.nome, 160)
+        && data.modo in ['fabricacao', 'revenda', 'ambos']
+        && listaCustoValida(data.materiais)
+        && naoNegativo(data.aquisicao)
+        && listaCustoValida(data.outros)
+        && data.perda is number
+        && data.perda >= 0
+        && data.perda < 100
+        && naoNegativo(data.embalagem)
+        && naoNegativo(data.custoUnitario)
+        && (!('impostoNome' in data) || texto(data.impostoNome, 80))
+        && (!('impostoAliquota' in data) || (data.impostoAliquota is number && data.impostoAliquota >= 0 && data.impostoAliquota < 100))
+        && data.atualizadoEm == request.time;
+    }
+
+    function resumoValido(item) {
+      return item is map
+        && item.keys().hasOnly(['precoEfetivo', 'precoAnuncio', 'lucro', 'margem', 'retorno', 'repasse'])
+        && numero(item.precoEfetivo)
+        && numero(item.precoAnuncio)
+        && numero(item.lucro)
+        && numeroOuNulo(item.margem)
+        && numeroOuNulo(item.retorno)
+        && numero(item.repasse);
+    }
+
+    function simulacaoValida(simulacaoId) {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['id', 'nome', 'criadaEm', 'calculadora', 'marketplace', 'formulario', 'resumo'])
+        && data.id == simulacaoId
+        && textoCheio(data.id, 80)
+        && textoCheio(data.nome, 160)
+        && data.criadaEm is timestamp
+        && data.criadaEm <= request.time + duration.value(5, 'm')
+        && data.calculadora in ['ideal', 'lucro']
+        && data.marketplace in ['shopee', 'mercadolivre', 'tiktok', 'shein', 'temu', 'magalu']
+        && formularioValido(data.formulario)
+        && resumoValido(data.resumo);
+    }
+
+    match /precificacaoUsuarios/{uid} {
+      allow read: if dono(uid);
+      allow create, update: if dono(uid) && estadoValido();
+      allow delete: if dono(uid);
+
+      match /produtos/{produtoId} {
+        allow read: if dono(uid);
+        allow create: if dono(uid) && produtoValido(produtoId);
+        allow update: if dono(uid) && produtoValido(produtoId) && request.resource.data.id == resource.data.id;
+        allow delete: if dono(uid);
+      }
+
+      match /simulacoes/{simulacaoId} {
+        allow read: if dono(uid);
+        allow create: if dono(uid) && simulacaoValida(simulacaoId);
+        allow update: if dono(uid)
+          && simulacaoValida(simulacaoId)
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.criadaEm == resource.data.criadaEm;
+        allow delete: if dono(uid);
+      }
+    }
+  }
+}
