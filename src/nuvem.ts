@@ -107,8 +107,8 @@ export async function registrarApresentacao(nome: string) {
 
 export async function salvarNuvem(banco: BancoLocal) {
   await setDoc(doc(db, COLECAO, DOC), {
-    formulario: limpo(banco.formulario),
-    preferencias: limpo(banco.preferencias),
+    formulario: limpo(formularioCompleto(banco.formulario)),
+    preferencias: limpo(preferenciasCompletas(banco.preferencias)),
     atualizadoEm: serverTimestamp(),
   });
   await espelharColecao(

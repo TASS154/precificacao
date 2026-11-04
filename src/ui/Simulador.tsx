@@ -59,6 +59,7 @@ export function Simulador({
 }) {
   const [painel, setPainel] = useState<Painel>({ tipo: "vazio" });
   const [nomeSimulacao, setNomeSimulacao] = useState(formulario.nomeProduto);
+  const [baseCalculada, setBaseCalculada] = useState("");
   const [avancados, setAvancados] = useState(formulario.referencia !== "lucro");
   const [taxasAbertas, setTaxasAbertas] = useState(false);
   const [despesasAbertas, setDespesasAbertas] = useState(false);
@@ -68,6 +69,7 @@ export function Simulador({
   const formularioRef = useRef(formulario);
   const modoAnterior = useRef(modo);
   const arrasto = useRef<{ y: number; altura: number } | null>(null);
+  const sincronizando = useRef(false);
   formularioRef.current = formulario;
   const estreito = useMediaEstreito();
 
@@ -85,6 +87,7 @@ export function Simulador({
     if (modoAnterior.current === modo) return;
     modoAnterior.current = modo;
     setPainel({ tipo: "vazio" });
+    setBaseCalculada("");
     setFolhaAberta(false);
   }, [modo]);
 
@@ -97,22 +100,29 @@ export function Simulador({
     const resolvido = resolver(form, modo);
     if (!resolvido.entrada || resolvido.motivos.length || (modo === "ideal" && !resolvido.meta)) {
       setPainel({ tipo: "motivos", motivos: resolvido.motivos });
+      setBaseCalculada(JSON.stringify(form));
       setFolhaAberta(true);
       setAlturaFolha(42);
       ancora.current?.scrollTo({ top: 0 });
       return;
     }
+    sincronizando.current = true;
     if (modo === "ideal" && resolvido.meta) {
       const resultado = calcularPrecoIdeal(resolvido.entrada, resolvido.meta);
       const proximo = resultado.cotacao ? sincronizarMetas(form, resultado.cotacao, "ideal") : form;
       onChange(() => proximo);
+      setBaseCalculada(JSON.stringify(proximo));
       setPainel({ tipo: "ideal", resultado, meta: resolvido.meta });
     } else {
       const cotacao = cotar(resolvido.entrada);
       const proximo = sincronizarMetas(form, cotacao, "lucro");
       onChange(() => proximo);
+      setBaseCalculada(JSON.stringify(proximo));
       setPainel({ tipo: "lucro", cotacao, meta: resolvido.meta });
     }
+    window.setTimeout(() => {
+      sincronizando.current = false;
+    }, 0);
     setFolhaAberta(true);
     setAlturaFolha(52);
     ancora.current?.scrollTo({ top: 0 });
@@ -122,6 +132,15 @@ export function Simulador({
     if (versao === 0) return;
     executar();
   }, [versao]);
+
+  const desatualizado =
+    painel.tipo !== "vazio" && painel.tipo !== "motivos" && baseCalculada !== "" && baseCalculada !== JSON.stringify(formulario);
+
+  useEffect(() => {
+    if (!desatualizado || sincronizando.current) return;
+    const timer = window.setTimeout(() => executar(), 220);
+    return () => window.clearTimeout(timer);
+  }, [formulario, desatualizado]);
 
   const custoNumero = Number(formulario.custoUnitario.replace(/\./g, "").replace(",", "."));
   const bolhas = bolhasDoPainel(painel);

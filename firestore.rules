@@ -336,16 +336,46 @@ service cloud.firestore {
         && (lista.size() < 5 || presetValido(lista[4]));
     }
 
+    function tipoImpostoSalvoValido(item) {
+      return item is map
+        && item.keys().hasOnly(['nome', 'aliquota'])
+        && texto(item.nome, 80)
+        && item.aliquota is number
+        && item.aliquota >= 0
+        && item.aliquota < 100;
+    }
+
+    function listaTiposImpostoValida(lista) {
+      return lista is list
+        && lista.size() <= 30
+        && (lista.size() < 1 || tipoImpostoSalvoValido(lista[0]))
+        && (lista.size() < 2 || tipoImpostoSalvoValido(lista[1]))
+        && (lista.size() < 3 || tipoImpostoSalvoValido(lista[2]))
+        && (lista.size() < 4 || tipoImpostoSalvoValido(lista[3]))
+        && (lista.size() < 5 || tipoImpostoSalvoValido(lista[4]))
+        && (lista.size() < 6 || tipoImpostoSalvoValido(lista[5]))
+        && (lista.size() < 7 || tipoImpostoSalvoValido(lista[6]))
+        && (lista.size() < 8 || tipoImpostoSalvoValido(lista[7]))
+        && (lista.size() < 9 || tipoImpostoSalvoValido(lista[8]))
+        && (lista.size() < 10 || tipoImpostoSalvoValido(lista[9]))
+        && (lista.size() < 11 || tipoImpostoSalvoValido(lista[10]))
+        && (lista.size() < 12 || tipoImpostoSalvoValido(lista[11]))
+        && (lista.size() < 13 || tipoImpostoSalvoValido(lista[12]))
+        && (lista.size() < 14 || tipoImpostoSalvoValido(lista[13]))
+        && (lista.size() < 15 || tipoImpostoSalvoValido(lista[14]));
+    }
+
     function preferenciasValidas(item) {
       return item is map
-        && item.keys().hasOnly(['configs', 'impostoNome', 'impostoCnpj', 'impostoAliquota', 'impostoBase', 'presetsImposto'])
+        && item.keys().hasOnly(['configs', 'impostoNome', 'impostoCnpj', 'impostoAliquota', 'impostoBase', 'presetsImposto', 'tiposImposto'])
         && item.configs is map
         && item.configs.keys().hasOnly(['shopee', 'ml', 'tiktok', 'shein', 'temu', 'magalu'])
         && texto(item.impostoNome, 80)
         && texto(item.impostoCnpj, 14)
         && texto(item.impostoAliquota, 20)
         && item.impostoBase in ['venda', 'nota']
-        && listaPresetsValida(item.presetsImposto);
+        && listaPresetsValida(item.presetsImposto)
+        && listaTiposImpostoValida(item.tiposImposto);
     }
 
     function estadoValido() {
