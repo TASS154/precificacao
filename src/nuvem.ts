@@ -10,7 +10,6 @@ import {
   type DocumentData,
 } from "firebase/firestore";
 import type { BancoLocal, Produto, SimulacaoSalva } from "./domain/types";
-import { diagnosticarBanco, logNuvem, logNuvemErro } from "./diagnosticoNuvem";
 import { formularioCompleto, preferenciasCompletas } from "./storage";
 import { idDoNome } from "./visitante";
 import { db } from "./firebase";
@@ -79,8 +78,6 @@ async function espelharColecao(nome: "produtos" | "simulacoes", documentos: { id
   const referencia = collection(db, COLECAO, DOC, nome);
   const atual = await getDocs(referencia);
   const ids = new Set(documentos.map((item) => item.id));
-  const apagar = atual.docs.filter((item) => !ids.has(item.id)).map((item) => item.id);
-  logNuvem(`espelhar:${nome}:inicio`, { gravar: documentos.map((item) => item.id), apagar, totalOps: documentos.length + apagar.length });
   const lote = writeBatch(db);
   let operacoes = 0;
   for (const item of documentos) {
@@ -94,7 +91,6 @@ async function espelharColecao(nome: "produtos" | "simulacoes", documentos: { id
     }
   });
   if (operacoes) await lote.commit();
-  logNuvem(`espelhar:${nome}:ok`, { operacoes });
 }
 
 export async function nomeJaApresentado(nome: string): Promise<boolean> {
@@ -119,16 +115,12 @@ function formularioParaNuvem(banco: BancoLocal) {
 }
 
 export async function salvarNuvem(banco: BancoLocal) {
-  const diag = diagnosticarBanco(banco);
-  logNuvem("salvar:inicio", diag.resumo);
-  if (diag.achados.length) logNuvem("salvar:achados-antes", diag.achados);
-
   const formulario = limpo(formularioParaNuvem(banco));
   const preferencias = limpo(preferenciasCompletas(banco.preferencias));
   const produtos = banco.produtos
     .filter((produto) => produto.id && produto.nome?.trim())
     .map((produto) => {
-      const dados = limpo({
+      const resto = limpo({
         id: produto.id,
         nome: produto.nome.trim(),
         modo: produto.modo === "fabricacao" || produto.modo === "ambos" ? produto.modo : "revenda",
@@ -147,58 +139,26 @@ export async function salvarNuvem(banco: BancoLocal) {
         ...(Array.isArray(produto.impostosExtras) && produto.impostosExtras.length
           ? { impostosExtras: produto.impostosExtras }
           : {}),
-        atualizadoEm: serverTimestamp(),
       });
-      return { id: produto.id, dados };
+      return { id: produto.id, dados: { ...resto, atualizadoEm: serverTimestamp() } };
     });
   const simulacoes = banco.simulacoes.map((simulacao) => {
     const criada = new Date(simulacao.criadaEm);
+    const { criadaEm: _ignorada, ...resto } = limpo(simulacao);
     return {
       id: simulacao.id,
       dados: {
-        ...limpo(simulacao),
+        ...resto,
         criadaEm: Timestamp.fromDate(Number.isNaN(criada.getTime()) ? new Date() : criada),
       },
     };
   });
 
-  try {
-    logNuvem("salvar:catalogo:inicio", {
-      prefKeys: Object.keys(preferencias),
-      formKeys: Object.keys(formulario),
-      presets: preferencias.presetsImposto?.length,
-      tipos: preferencias.tiposImposto?.length,
-      despesas: formulario.despesas?.length,
-      extras: formulario.impostosExtras?.length,
-    });
-    await setDoc(doc(db, COLECAO, DOC), {
-      formulario,
-      preferencias,
-      atualizadoEm: serverTimestamp(),
-    });
-    logNuvem("salvar:catalogo:ok");
-  } catch (erro) {
-    logNuvemErro("catalogo", erro, banco);
-    throw erro;
-  }
-
-  try {
-    await espelharColecao("produtos", produtos);
-  } catch (erro) {
-    logNuvemErro("produtos", erro, banco);
-    console.error(
-      "[nuvem] produtos payload",
-      produtos.map((item) => ({ id: item.id, keys: Object.keys(item.dados), nome: item.dados.nome, modo: item.dados.modo })),
-    );
-    throw erro;
-  }
-
-  try {
-    await espelharColecao("simulacoes", simulacoes);
-  } catch (erro) {
-    logNuvemErro("simulacoes", erro, banco);
-    throw erro;
-  }
-
-  logNuvem("salvar:fim-ok");
+  await setDoc(doc(db, COLECAO, DOC), {
+    formulario,
+    preferencias,
+    atualizadoEm: serverTimestamp(),
+  });
+  await espelharColecao("produtos", produtos);
+  await espelharColecao("simulacoes", simulacoes);
 }
