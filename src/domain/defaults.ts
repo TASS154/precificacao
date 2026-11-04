@@ -54,8 +54,8 @@ export function formularioPadrao(): Formulario {
     metaMargem: "",
     metaRetorno: "",
     referencia: "lucro",
-    impostoPresetId: "padrao-9",
-    impostoNome: "Operação — 9%",
+    impostoPresetId: "padrao-simples",
+    impostoNome: "Simples Nacional",
     impostoCnpj: "",
     impostoAliquota: "9",
     impostoBase: "venda",
@@ -69,11 +69,12 @@ export function formularioPadrao(): Formulario {
 export function preferenciasPadrao(): Preferencias {
   return {
     configs: configsPadrao(),
-    impostoNome: "Operação — 9%",
+    impostoNome: "Simples Nacional",
     impostoCnpj: "",
     impostoAliquota: "9",
     impostoBase: "venda",
-    presetsImposto: [{ id: "padrao-9", nome: "Operação — 9%", cnpj: "", aliquota: 9, base: "venda" }],
+    presetsImposto: [{ id: "padrao-simples", nome: "Simples Nacional", cnpj: "", aliquota: 9, base: "venda" }],
+    tiposImposto: [],
   };
 }
 

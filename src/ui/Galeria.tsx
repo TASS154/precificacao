@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { MARKETPLACES } from "../domain/types";
 import { cnpjCompleto, mascaraCnpj, type ImpostoEdicao } from "../domain/imposto";
 import { formatBRL, formatPercent, parseNumero } from "../domain/money";
-import type { PresetImposto, Produto, SimulacaoSalva } from "../domain/types";
+import type { PresetImposto, Produto, SimulacaoSalva, TipoImpostoSalvo } from "../domain/types";
 import { Campo } from "./Campo";
 import { ImpostoEmpresa, ImpostoItem } from "./ImpostoCampos";
 
@@ -171,17 +171,21 @@ export function Galeria({
 export function GuardarProduto({
   inicial,
   presets,
+  tiposSalvos,
   notaNaTemu,
   partePedido = null,
   onFechar,
+  onRegistrarTipo,
   onGuardar,
   onSalvarLista,
 }: {
   inicial: { nome: string; custo: string; imposto: ImpostoEdicao };
   presets: PresetImposto[];
+  tiposSalvos: TipoImpostoSalvo[];
   notaNaTemu: boolean;
   partePedido?: "item" | "item-imposto" | "empresa" | null;
   onFechar: () => void;
+  onRegistrarTipo: (tipo: TipoImpostoSalvo) => void;
   onGuardar: (dados: { nome: string; custo: number; imposto: ImpostoEdicao; tipoEmpresa: string; aliquotaEmpresa: string }) => void;
   onSalvarLista: (imposto: ImpostoEdicao) => string | null;
 }) {
@@ -274,9 +278,14 @@ export function GuardarProduto({
             valor={imposto}
             aliquota={aliquotaItem}
             tipo={tipoItem}
+            tiposSalvos={tiposSalvos}
             notaNaTemu={notaNaTemu}
             onAliquota={setAliquotaItem}
-            onTipo={setTipoItem}
+            onTipo={(tipo, sugerida) => {
+              setTipoItem(tipo);
+              if (sugerida != null) setAliquotaItem(String(sugerida).replace(".", ","));
+            }}
+            onRegistrarTipo={onRegistrarTipo}
             onChange={(parcial) => setImposto((atual) => ({ ...atual, ...parcial }))}
           />
         ) : null}
@@ -285,14 +294,10 @@ export function GuardarProduto({
             valor={imposto}
             aliquota={aliquotaEmpresa}
             presets={presets}
-            onAliquota={(valor) => {
-              setAliquotaEmpresa(valor);
-              setAliquotaItem((atual) => (atual === aliquotaEmpresa ? valor : atual));
-            }}
-            onChange={(parcial) => {
-              if (parcial.nome != null && tipoItem === imposto.nome) setTipoItem(parcial.nome);
-              setImposto((atual) => ({ ...atual, ...parcial }));
-            }}
+            tiposSalvos={tiposSalvos}
+            onAliquota={setAliquotaEmpresa}
+            onRegistrarTipo={onRegistrarTipo}
+            onChange={(parcial) => setImposto((atual) => ({ ...atual, ...parcial }))}
             onSalvarLista={() => {
               const id = onSalvarLista({ ...imposto, aliquota: aliquotaEmpresa });
               if (id) setImposto((atual) => ({ ...atual, presetId: id }));

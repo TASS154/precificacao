@@ -1,0 +1,267 @@
+import { useEffect, useState } from "react";
+import { formatBRL, formatPercent } from "../domain/money";
+import { TIPOS_IMPOSTO, textoAliquota } from "../domain/imposto";
+import type { ModoCusto, PresetImposto, Produto } from "../domain/types";
+import type { Aba } from "./Abas";
+import { Tutorial } from "./Tutorial";
+
+type Vista = "inicio" | "tour" | "docs" | "produtos" | "impostos";
+
+export function Menu({
+  aberto,
+  produtos,
+  presets,
+  modo,
+  custoModo,
+  guardarParte,
+  onModo,
+  onCustoCompleto,
+  onGuardar,
+  onDestacar,
+  onFechar,
+  onAbrirProdutos,
+  onUsarProduto,
+}: {
+  aberto: boolean;
+  produtos: Produto[];
+  presets: PresetImposto[];
+  modo: Aba;
+  custoModo: ModoCusto;
+  guardarParte: "item" | "item-imposto" | "empresa" | null;
+  onModo: (aba: Aba) => void;
+  onCustoCompleto: () => void;
+  onGuardar: (parte: "item" | "item-imposto" | "empresa" | null) => void;
+  onDestacar: (alvo: string | null) => void;
+  onFechar: () => void;
+  onAbrirProdutos: () => void;
+  onUsarProduto: (produto: Produto) => void;
+}) {
+  const [vista, setVista] = useState<Vista>("inicio");
+
+  useEffect(() => {
+    if (aberto) setVista("inicio");
+  }, [aberto]);
+
+  if (!aberto) return null;
+
+  if (vista === "tour") {
+    return (
+      <Tutorial
+        modo={modo}
+        custoModo={custoModo}
+        guardarParte={guardarParte}
+        onModo={onModo}
+        onCustoCompleto={onCustoCompleto}
+        onGuardar={onGuardar}
+        onDestacar={onDestacar}
+        onFechar={onFechar}
+      />
+    );
+  }
+
+  return (
+    <div className="cortina" onClick={onFechar}>
+      <div className="painel-modal menu-painel" onClick={(evento) => evento.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="menu-titulo">
+        <div className="modal-topo">
+          <h2 id="menu-titulo">{tituloVista(vista)}</h2>
+          <button type="button" className="texto" onClick={onFechar}>
+            Fechar
+          </button>
+        </div>
+
+        {vista === "inicio" ? (
+          <div className="menu-lista">
+            <button type="button" className="menu-item" onClick={() => setVista("tour")}>
+              <strong>Tour guiado</strong>
+              <span>Percorre os campos da calculadora com destaque.</span>
+            </button>
+            <button type="button" className="menu-item" onClick={() => setVista("produtos")}>
+              <strong>Itens salvos</strong>
+              <span>{produtos.length ? `${produtos.length} produto(s)` : "Nenhum produto guardado ainda"}</span>
+            </button>
+            <button type="button" className="menu-item" onClick={() => setVista("impostos")}>
+              <strong>Impostos salvos</strong>
+              <span>{presets.length ? `${presets.length} empresa(s)/tipo(s)` : "Nenhum imposto na lista"}</span>
+            </button>
+            <button type="button" className="menu-item" onClick={() => setVista("docs")}>
+              <strong>Como funciona</strong>
+              <span>Documentação completa da calculadora.</span>
+            </button>
+          </div>
+        ) : null}
+
+        {vista === "produtos" ? (
+          <div className="menu-conteudo">
+            <button type="button" className="secundario" onClick={() => setVista("inicio")}>
+              Voltar
+            </button>
+            {produtos.length ? (
+              <ul className="menu-registros">
+                {produtos.map((produto) => (
+                  <li key={produto.id}>
+                    <button
+                      type="button"
+                      className="menu-item"
+                      onClick={() => {
+                        onUsarProduto(produto);
+                        onFechar();
+                      }}
+                    >
+                      <strong>{produto.nome}</strong>
+                      <span>
+                        {formatBRL(produto.custoUnitario)}
+                        {produto.impostoNome ? ` · ${produto.impostoNome}` : ""}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="nota">Use o + para guardar um item.</p>
+            )}
+            <button
+              type="button"
+              className="secundario"
+              onClick={() => {
+                onAbrirProdutos();
+                onFechar();
+              }}
+            >
+              Abrir lista completa
+            </button>
+          </div>
+        ) : null}
+
+        {vista === "impostos" ? (
+          <div className="menu-conteudo">
+            <button type="button" className="secundario" onClick={() => setVista("inicio")}>
+              Voltar
+            </button>
+            <h3>Tipos com alíquota sugerida</h3>
+            <ul className="menu-registros">
+              {TIPOS_IMPOSTO.map((tipo) => (
+                <li key={tipo.nome} className="menu-registro-texto">
+                  <strong>
+                    {tipo.nome} · {textoAliquota(tipo.aliquota)}%
+                  </strong>
+                  <span>{tipo.nota}</span>
+                </li>
+              ))}
+            </ul>
+            <h3>Empresas salvas</h3>
+            {presets.length ? (
+              <ul className="menu-registros">
+                {presets.map((preset) => (
+                  <li key={preset.id} className="menu-registro-texto">
+                    <strong>
+                      {preset.nome} · {formatPercent(preset.aliquota)}
+                    </strong>
+                    <span>
+                      Base {preset.base === "nota" ? "da nota" : "da venda"}
+                      {preset.cnpj ? ` · CNPJ ${preset.cnpj}` : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="nota">Salve um imposto da empresa no + para reutilizar.</p>
+            )}
+          </div>
+        ) : null}
+
+        {vista === "docs" ? (
+          <div className="menu-conteudo docs">
+            <button type="button" className="secundario" onClick={() => setVista("inicio")}>
+              Voltar
+            </button>
+            <Documentacao />
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function tituloVista(vista: Vista) {
+  switch (vista) {
+    case "produtos":
+      return "Itens salvos";
+    case "impostos":
+      return "Impostos salvos";
+    case "docs":
+      return "Como funciona";
+    default:
+      return "Menu";
+  }
+}
+
+function Documentacao() {
+  return (
+    <article className="docs-artigo">
+      <section>
+        <h3>O que é esta calculadora</h3>
+        <p>
+          Ela ajuda a precificar e a medir lucro em marketplaces (Shopee, Mercado Livre, TikTok Shop, Shein, Temu e Magalu). Há três
+          modos: <strong>Preço</strong> (quanto cobrar para atingir uma meta), <strong>Lucro</strong> (o que sobra de um preço já
+          publicado) e <strong>Custo</strong> (gasto de uma unidade).
+        </p>
+      </section>
+      <section>
+        <h3>Imposto do item e imposto da empresa</h3>
+        <p>
+          São escolhas <strong>independentes</strong>. O imposto do item entra no cálculo daquele produto. O imposto da empresa fica
+          na lista de empresas (CNPJ, tipo, alíquota e base) para reaproveitar em outros itens. Mudar um não altera o outro
+          automaticamente.
+        </p>
+        <p>
+          No formulário da conta você ajusta o tipo e a alíquota usados neste cálculo. No botão <strong>+</strong> você separa Item,
+          Imposto do item e Imposto da empresa.
+        </p>
+      </section>
+      <section>
+        <h3>Tipos e alíquotas sugeridas</h3>
+        <p>
+          Cada tipo traz uma porcentagem inicial editável (hipótese para precificar, não parecer contábil). Exemplos: Simples
+          Nacional 9%, Lucro presumido ~5,93% federal, Lucro real 9,25% (PIS/COFINS não cumulativo), MEI 0%, ICMS 18%, ISS 5%,
+          PIS/COFINS 3,65% cumulativo, IPI 10%. Sempre confira com o seu contador.
+        </p>
+        <p>
+          Se criar um tipo em Outro ou um imposto extra, o nome entra no dropdown para a próxima vez — não fica preso em “Outro”.
+        </p>
+      </section>
+      <section>
+        <h3>Taxas do marketplace</h3>
+        <p>
+          A tabela da plataforma já entra sozinha. O bloco “Taxas e logística” fica recolhido; abra só para sobrescrever comissão,
+          tarifa ou frete da sua conta.
+        </p>
+      </section>
+      <section>
+        <h3>Outras despesas</h3>
+        <p>
+          Ads, afiliados, gestor e antecipação também ficam em um bloco recolhível. Cada despesa pode ser percentual ou valor fixo,
+          com base no preço efetivo, anúncio, custo ou repasse.
+        </p>
+      </section>
+      <section>
+        <h3>Resultado no celular</h3>
+        <p>
+          O painel de resultado só abre depois de tocar em Calcular. Ele sobe como folha: segure a borda superior e arraste para
+          ajustar a altura ou fechar. Acima ficam bolhas com o valor principal (preço ideal efetivo, lucro da venda ou custo
+          unitário) e um segundo resumo.
+        </p>
+      </section>
+      <section>
+        <h3>Produtos e simulações</h3>
+        <p>
+          Guarde produtos pelo + ou pela aba Custo. Em Preço/Lucro, o campo “Produtos salvos” busca por nome. Simulações gravadas
+          ficam na lista completa.
+        </p>
+      </section>
+      <section>
+        <h3>Recalcular</h3>
+        <p>Depois de mudar um campo, toque de novo em Calcular. Não há recálculo automático nem aviso “calcule de novo”.</p>
+      </section>
+    </article>
+  );
+}

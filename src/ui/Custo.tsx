@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { calcularCustoUnitario } from "../domain/cost";
 import { formatBRL, parseNumero } from "../domain/money";
 import type { ItemCusto, ModoCusto, Produto } from "../domain/types";
@@ -94,7 +94,12 @@ export function Custo({
   onGuardar?: () => void;
 }) {
   const [aviso, setAviso] = useState("");
+  const [folhaAberta, setFolhaAberta] = useState(false);
+  const [alturaFolha, setAlturaFolha] = useState(42);
+  const [calculado, setCalculado] = useState(false);
+  const arrasto = useRef<{ y: number; altura: number } | null>(null);
   const previa = useMemo(() => previaDoRascunho(rascunho), [rascunho]);
+  const estreito = useMediaEstreito();
 
   function montar(): Produto | null {
     const resultado = produtoDoRascunho(rascunho);
@@ -104,6 +109,17 @@ export function Custo({
     }
     setAviso("");
     return resultado.produto;
+  }
+
+  function calcularCusto() {
+    if (!previa.ok) {
+      setAviso(previa.motivo ?? "Não foi possível calcular o custo.");
+      return;
+    }
+    setAviso("");
+    setCalculado(true);
+    setFolhaAberta(true);
+    setAlturaFolha(42);
   }
 
   return (
@@ -162,57 +178,119 @@ export function Custo({
         </div>
       </section>
 
+        <button type="button" className="primario" data-tour="calcular" onClick={calcularCusto}>
+          Calcular custo
+        </button>
+        {aviso && !folhaAberta ? <p className="nota">{aviso}</p> : null}
       </div>
       {onGuardar ? <GuardarFixo onGuardar={onGuardar} /> : null}
       </div>
-      <div className="resultado-coluna">
-      <section className="resultado" data-tour="custo-resultado">
-        <p className="kicker">Custo unitário</p>
-        {previa.ok ? (
-          <>
-            <p className="numero">{formatBRL(previa.unitario)}</p>
-            <p className="apoio">
-              Com perda {formatBRL(previa.ajustado)}. Embalagem {formatBRL(previa.embalagem)}.
-            </p>
-          </>
-        ) : (
-          <p className="nota">{previa.motivo}</p>
-        )}
-        {aviso ? <p className="nota">{aviso}</p> : null}
-        <div className="linha-acoes">
-          <button
-            type="button"
-            className="primario"
-            onClick={() => {
-              const produto = montar();
-              if (produto) {
-                onChange({ ...rascunho, id: produto.id });
-                onSalvar(produto);
-                setAviso("Produto salvo.");
-              }
-            }}
-          >
-            Salvar produto
+
+      {estreito && calculado && previa.ok ? (
+        <div className="bolhas-resultado" style={folhaAberta ? { bottom: `calc(${alturaFolha}dvh + 10px)` } : undefined}>
+          <button type="button" className="bolha-metrica principal" onClick={() => setFolhaAberta(true)}>
+            <span>Custo unitário</span>
+            <strong>{formatBRL(previa.unitario)}</strong>
           </button>
-          <button
-            type="button"
-            className="secundario"
-            onClick={() => {
-              const produto = montar();
-              if (produto) {
-                onChange({ ...rascunho, id: produto.id });
-                onSalvar(produto);
-                onUsar(produto);
-              }
-            }}
-          >
-            Usar nas calculadoras
+          <button type="button" className="bolha-metrica" onClick={() => setFolhaAberta(true)}>
+            <span>Com perda</span>
+            <strong>{formatBRL(previa.ajustado)}</strong>
           </button>
         </div>
-      </section>
-      </div>
+      ) : null}
+
+      {!estreito || folhaAberta ? (
+        <div
+          className={["resultado-coluna", estreito ? "folha aberta" : ""].filter(Boolean).join(" ")}
+          style={estreito ? { height: `${alturaFolha}dvh` } : undefined}
+          data-tour="custo-resultado"
+        >
+          {estreito ? (
+            <div
+              className="folha-pega"
+              onPointerDown={(evento) => {
+                arrasto.current = { y: evento.clientY, altura: alturaFolha };
+                (evento.target as HTMLElement).setPointerCapture(evento.pointerId);
+              }}
+              onPointerMove={(evento) => {
+                if (!arrasto.current) return;
+                const delta = arrasto.current.y - evento.clientY;
+                setAlturaFolha(Math.min(88, Math.max(18, arrasto.current.altura + (delta / window.innerHeight) * 100)));
+              }}
+              onPointerUp={(evento) => {
+                if (!arrasto.current) return;
+                const delta = arrasto.current.y - evento.clientY;
+                const proxima = Math.min(88, Math.max(18, arrasto.current.altura + (delta / window.innerHeight) * 100));
+                arrasto.current = null;
+                if (proxima < 26) setFolhaAberta(false);
+                else setAlturaFolha(proxima);
+              }}
+            >
+              <span />
+            </div>
+          ) : null}
+          <section className="resultado">
+            <p className="kicker">Custo unitário</p>
+            {previa.ok ? (
+              <>
+                <p className="numero">{formatBRL(previa.unitario)}</p>
+                <p className="apoio">
+                  Com perda {formatBRL(previa.ajustado)}. Embalagem {formatBRL(previa.embalagem)}.
+                </p>
+              </>
+            ) : (
+              <p className="nota">{previa.motivo}</p>
+            )}
+            {aviso ? <p className="nota">{aviso}</p> : null}
+            <div className="linha-acoes">
+              <button
+                type="button"
+                className="primario"
+                onClick={() => {
+                  const produto = montar();
+                  if (produto) {
+                    onChange({ ...rascunho, id: produto.id });
+                    onSalvar(produto);
+                    setAviso("Produto salvo.");
+                  }
+                }}
+              >
+                Salvar produto
+              </button>
+              <button
+                type="button"
+                className="secundario"
+                onClick={() => {
+                  const produto = montar();
+                  if (produto) {
+                    onChange({ ...rascunho, id: produto.id });
+                    onSalvar(produto);
+                    onUsar(produto);
+                  }
+                }}
+              >
+                Usar nas calculadoras
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : null}
     </div>
   );
+}
+
+function useMediaEstreito() {
+  const [estreito, setEstreito] = useState(() => (typeof window !== "undefined" ? window.matchMedia("(max-width: 979px)").matches : true));
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 979px)");
+    function atualizar() {
+      setEstreito(media.matches);
+    }
+    atualizar();
+    media.addEventListener("change", atualizar);
+    return () => media.removeEventListener("change", atualizar);
+  }, []);
+  return estreito;
 }
 
 function Linhas({

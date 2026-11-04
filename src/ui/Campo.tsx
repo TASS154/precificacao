@@ -5,6 +5,7 @@ export function Campo({
   label,
   value,
   onChange,
+  onBlur,
   hint,
   marca,
   inputMode = "decimal",
@@ -14,6 +15,7 @@ export function Campo({
   label: string;
   value: string;
   onChange: (value: string) => void;
+  onBlur?: () => void;
   hint?: string;
   marca?: string;
   inputMode?: "decimal" | "numeric" | "text";
@@ -26,7 +28,7 @@ export function Campo({
         {label}
         {marca ? <em>{marca}</em> : null}
       </span>
-      <input inputMode={inputMode} value={value} onChange={(evento) => onChange(evento.target.value)} />
+      <input inputMode={inputMode} value={value} onChange={(evento) => onChange(evento.target.value)} onBlur={onBlur} />
       {hint ? <small>{hint}</small> : null}
     </label>
   );

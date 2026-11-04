@@ -236,6 +236,11 @@ export interface Formulario {
   configs: Configs;
 }
 
+export interface TipoImpostoSalvo {
+  nome: string;
+  aliquota: number;
+}
+
 export interface Preferencias {
   configs: Configs;
   impostoNome: string;
@@ -243,6 +248,7 @@ export interface Preferencias {
   impostoAliquota: string;
   impostoBase: BaseTributavel;
   presetsImposto: PresetImposto[];
+  tiposImposto: TipoImpostoSalvo[];
 }
 
 export interface BancoLocal {

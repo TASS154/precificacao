@@ -43,7 +43,7 @@ const PASSOS: Passo[] = [
     modo: "ideal",
     alvo: "imposto",
     titulo: "Imposto desta conta",
-    texto: "Ajuste o tipo e a alíquota que entram no cálculo. CNPJ e detalhes da empresa ficam no +.",
+    texto: "Escolha o tipo (já vem com uma alíquota sugerida) e ajuste se precisar. Imposto do item e da empresa são independentes; detalhes da empresa ficam no +.",
   },
   {
     modo: "ideal",

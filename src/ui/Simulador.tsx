@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { FONTES } from "../domain/defaults";
 import { calcularPrecoIdeal, cotar } from "../domain/engine";
-import { impostoDiverge } from "../domain/imposto";
+import { impostoDiverge, textoAliquota } from "../domain/imposto";
 import { formatBRL } from "../domain/money";
 import { MARKETPLACES } from "../domain/types";
-import type { Cotacao, Despesa, Formulario, Meta, Produto, ResultadoIdeal } from "../domain/types";
+import type { Cotacao, Despesa, Formulario, Meta, Produto, ResultadoIdeal, TipoImpostoSalvo } from "../domain/types";
 import { Abas, GuardarFixo, type Aba } from "./Abas";
 import { Campo, CampoNumero, Check, Opcao } from "./Campo";
 import { TipoImposto } from "./ImpostoCampos";
@@ -37,6 +37,8 @@ export function Simulador({
   onEscolher,
   onUsarProduto,
   onGuardar,
+  tiposSalvos = [],
+  onRegistrarTipo,
   tourAlvo = null,
 }: {
   modo: "ideal" | "lucro";
@@ -51,18 +53,23 @@ export function Simulador({
   onEscolher: () => void;
   onUsarProduto: (produto: Produto) => void;
   onGuardar?: () => void;
+  tiposSalvos?: TipoImpostoSalvo[];
+  onRegistrarTipo?: (tipo: TipoImpostoSalvo) => void;
   tourAlvo?: string | null;
 }) {
   const [painel, setPainel] = useState<Painel>({ tipo: "vazio" });
   const [nomeSimulacao, setNomeSimulacao] = useState(formulario.nomeProduto);
-  const [baseCalculada, setBaseCalculada] = useState("");
   const [avancados, setAvancados] = useState(formulario.referencia !== "lucro");
   const [taxasAbertas, setTaxasAbertas] = useState(false);
+  const [despesasAbertas, setDespesasAbertas] = useState(false);
+  const [folhaAberta, setFolhaAberta] = useState(false);
+  const [alturaFolha, setAlturaFolha] = useState(52);
   const ancora = useRef<HTMLDivElement>(null);
   const formularioRef = useRef(formulario);
   const modoAnterior = useRef(modo);
-  const sincronizando = useRef(false);
+  const arrasto = useRef<{ y: number; altura: number } | null>(null);
   formularioRef.current = formulario;
+  const estreito = useMediaEstreito();
 
   useEffect(() => {
     setNomeSimulacao((nome) => nome || formulario.nomeProduto);
@@ -71,13 +78,14 @@ export function Simulador({
   useEffect(() => {
     if (tourAlvo === "meta-avancada") setAvancados(true);
     if (tourAlvo === "taxas") setTaxasAbertas(true);
+    if (tourAlvo === "despesas") setDespesasAbertas(true);
   }, [tourAlvo]);
 
   useEffect(() => {
     if (modoAnterior.current === modo) return;
     modoAnterior.current = modo;
     setPainel({ tipo: "vazio" });
-    setBaseCalculada("");
+    setFolhaAberta(false);
   }, [modo]);
 
   function patch(parcial: Partial<Formulario>) {
@@ -89,27 +97,24 @@ export function Simulador({
     const resolvido = resolver(form, modo);
     if (!resolvido.entrada || resolvido.motivos.length || (modo === "ideal" && !resolvido.meta)) {
       setPainel({ tipo: "motivos", motivos: resolvido.motivos });
-      setBaseCalculada(JSON.stringify(form));
+      setFolhaAberta(true);
+      setAlturaFolha(42);
       ancora.current?.scrollTo({ top: 0 });
       return;
     }
-    sincronizando.current = true;
     if (modo === "ideal" && resolvido.meta) {
       const resultado = calcularPrecoIdeal(resolvido.entrada, resolvido.meta);
       const proximo = resultado.cotacao ? sincronizarMetas(form, resultado.cotacao, "ideal") : form;
       onChange(() => proximo);
-      setBaseCalculada(JSON.stringify(proximo));
       setPainel({ tipo: "ideal", resultado, meta: resolvido.meta });
     } else {
       const cotacao = cotar(resolvido.entrada);
       const proximo = sincronizarMetas(form, cotacao, "lucro");
       onChange(() => proximo);
-      setBaseCalculada(JSON.stringify(proximo));
       setPainel({ tipo: "lucro", cotacao, meta: resolvido.meta });
     }
-    window.setTimeout(() => {
-      sincronizando.current = false;
-    }, 0);
+    setFolhaAberta(true);
+    setAlturaFolha(52);
     ancora.current?.scrollTo({ top: 0 });
   }
 
@@ -118,14 +123,8 @@ export function Simulador({
     executar();
   }, [versao]);
 
-  const desatualizado = painel.tipo !== "vazio" && painel.tipo !== "motivos" && baseCalculada !== "" && baseCalculada !== JSON.stringify(formulario);
-
-  useEffect(() => {
-    if (!desatualizado || sincronizando.current) return;
-    const timer = window.setTimeout(() => executar(), 220);
-    return () => window.clearTimeout(timer);
-  }, [formulario, desatualizado]);
   const custoNumero = Number(formulario.custoUnitario.replace(/\./g, "").replace(",", "."));
+  const bolhas = bolhasDoPainel(painel);
   const custoDiferente =
     formulario.produtoId != null &&
     formulario.custoOrigem != null &&
@@ -182,7 +181,18 @@ export function Simulador({
           <Campo tour="embalagem" label="Embalagem extra do kit" value={formulario.embalagemKit} onChange={(embalagemKit) => patch({ embalagemKit })} />
           {custoDiferente ? <p className="nota">Custo só nesta conta.</p> : null}
           <div data-tour="imposto">
-            <TipoImposto nome={formulario.impostoNome} onChange={(impostoNome) => patch({ impostoNome, impostoPresetId: null })} />
+            <TipoImposto
+              nome={formulario.impostoNome}
+              tiposSalvos={tiposSalvos}
+              onRegistrar={onRegistrarTipo}
+              onChange={(impostoNome, sugerida) =>
+                patch({
+                  impostoNome,
+                  impostoPresetId: null,
+                  ...(sugerida != null ? { impostoAliquota: textoAliquota(sugerida) } : {}),
+                })
+              }
+            />
             <div className="dupla">
               <Campo
                 label="Alíquota (%)"
@@ -245,7 +255,7 @@ export function Simulador({
           </section>
         ) : null}
 
-        <Despesas formulario={formulario} onChange={onChange} />
+        <Despesas formulario={formulario} onChange={onChange} aberto={despesasAbertas} onAberto={setDespesasAbertas} />
 
         <button type="button" className="primario" data-tour="calcular" onClick={executar}>
           {modo === "ideal" ? "Calcular preço" : "Calcular lucro"}
@@ -254,42 +264,115 @@ export function Simulador({
       {onGuardar ? <GuardarFixo onGuardar={onGuardar} /> : null}
       </div>
 
-      <div className={painel.tipo === "vazio" ? "resultado-coluna compacta" : "resultado-coluna"} ref={ancora} data-tour="resultado">
-        {desatualizado ? (
-          <button type="button" className="nota recalcular" onClick={executar}>
-            Calcule de novo.
+      {estreito && bolhas ? (
+        <div className="bolhas-resultado" style={folhaAberta ? { bottom: `calc(${alturaFolha}dvh + 10px)` } : undefined}>
+          <button type="button" className="bolha-metrica principal" onClick={() => setFolhaAberta(true)}>
+            <span>{bolhas.principal.rotulo}</span>
+            <strong>{bolhas.principal.valor}</strong>
           </button>
-        ) : null}
-        {painel.tipo === "vazio" ? (
-          <section className="resultado espera">
-            <p className="kicker">Resultado</p>
-            <p>O cálculo aparece aqui.</p>
-          </section>
-        ) : null}
-        {painel.tipo === "motivos" ? <ListaMotivos motivos={painel.motivos} /> : null}
-        {painel.tipo === "ideal" ? (
-          <ResultadoIdealPainel
-            resultado={painel.resultado}
-            meta={painel.meta}
-            nomeSimulacao={nomeSimulacao}
-            onNome={setNomeSimulacao}
-            onSalvar={() => {
-              if (painel.resultado.cotacao) onSalvarSimulacao(nomeSimulacao, "ideal", painel.resultado.cotacao);
-            }}
-          />
-        ) : null}
-        {painel.tipo === "lucro" ? (
-          <ResultadoLucroPainel
-            cotacao={painel.cotacao}
-            meta={painel.meta}
-            nomeSimulacao={nomeSimulacao}
-            onNome={setNomeSimulacao}
-            onSalvar={() => onSalvarSimulacao(nomeSimulacao, "lucro", painel.cotacao)}
-          />
-        ) : null}
-      </div>
+          <button type="button" className="bolha-metrica" onClick={() => setFolhaAberta(true)}>
+            <span>{bolhas.secundaria.rotulo}</span>
+            <strong>{bolhas.secundaria.valor}</strong>
+          </button>
+        </div>
+      ) : null}
+
+      {!estreito || folhaAberta ? (
+        <div
+          className={["resultado-coluna", painel.tipo === "vazio" ? "compacta" : "", estreito ? "folha aberta" : ""].filter(Boolean).join(" ")}
+          style={estreito ? { height: `${alturaFolha}dvh` } : undefined}
+          ref={ancora}
+          data-tour="resultado"
+        >
+          {estreito ? (
+            <div
+              className="folha-pega"
+              onPointerDown={(evento) => {
+                arrasto.current = { y: evento.clientY, altura: alturaFolha };
+                (evento.target as HTMLElement).setPointerCapture(evento.pointerId);
+              }}
+              onPointerMove={(evento) => {
+                if (!arrasto.current) return;
+                const delta = arrasto.current.y - evento.clientY;
+                const proxima = Math.min(88, Math.max(18, arrasto.current.altura + (delta / window.innerHeight) * 100));
+                setAlturaFolha(proxima);
+              }}
+              onPointerUp={(evento) => {
+                if (!arrasto.current) return;
+                const delta = arrasto.current.y - evento.clientY;
+                const proxima = Math.min(88, Math.max(18, arrasto.current.altura + (delta / window.innerHeight) * 100));
+                arrasto.current = null;
+                if (proxima < 26) {
+                  setFolhaAberta(false);
+                  return;
+                }
+                setAlturaFolha(proxima);
+              }}
+            >
+              <span />
+            </div>
+          ) : null}
+          {!estreito && painel.tipo === "vazio" ? (
+            <section className="resultado espera">
+              <p className="kicker">Resultado</p>
+              <p>O cálculo aparece aqui.</p>
+            </section>
+          ) : null}
+          {painel.tipo === "motivos" ? <ListaMotivos motivos={painel.motivos} /> : null}
+          {painel.tipo === "ideal" ? (
+            <ResultadoIdealPainel
+              resultado={painel.resultado}
+              meta={painel.meta}
+              nomeSimulacao={nomeSimulacao}
+              onNome={setNomeSimulacao}
+              onSalvar={() => {
+                if (painel.resultado.cotacao) onSalvarSimulacao(nomeSimulacao, "ideal", painel.resultado.cotacao);
+              }}
+            />
+          ) : null}
+          {painel.tipo === "lucro" ? (
+            <ResultadoLucroPainel
+              cotacao={painel.cotacao}
+              meta={painel.meta}
+              nomeSimulacao={nomeSimulacao}
+              onNome={setNomeSimulacao}
+              onSalvar={() => onSalvarSimulacao(nomeSimulacao, "lucro", painel.cotacao)}
+            />
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
+}
+
+function useMediaEstreito() {
+  const [estreito, setEstreito] = useState(() => (typeof window !== "undefined" ? window.matchMedia("(max-width: 979px)").matches : true));
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 979px)");
+    function atualizar() {
+      setEstreito(media.matches);
+    }
+    atualizar();
+    media.addEventListener("change", atualizar);
+    return () => media.removeEventListener("change", atualizar);
+  }, []);
+  return estreito;
+}
+
+function bolhasDoPainel(painel: Painel): { principal: { rotulo: string; valor: string }; secundaria: { rotulo: string; valor: string } } | null {
+  if (painel.tipo === "ideal" && painel.resultado.ok && painel.resultado.cotacao) {
+    return {
+      principal: { rotulo: "Preço ideal efetivo", valor: formatBRL(painel.resultado.cotacao.precoEfetivo) },
+      secundaria: { rotulo: "Lucro", valor: formatBRL(painel.resultado.cotacao.lucro) },
+    };
+  }
+  if (painel.tipo === "lucro" && painel.cotacao.ok) {
+    return {
+      principal: { rotulo: "Lucro da venda", valor: formatBRL(painel.cotacao.lucro) },
+      secundaria: { rotulo: "Repasse", valor: formatBRL(painel.cotacao.repasse) },
+    };
+  }
+  return null;
 }
 
 function resumoTaxas(formulario: Formulario): string {
@@ -657,11 +740,22 @@ function Regras({
   );
 }
 
-function Despesas({ formulario, onChange }: { formulario: Formulario; onChange: (updater: (form: Formulario) => Formulario) => void }) {
+function Despesas({
+  formulario,
+  onChange,
+  aberto,
+  onAberto,
+}: {
+  formulario: Formulario;
+  onChange: (updater: (form: Formulario) => Formulario) => void;
+  aberto: boolean;
+  onAberto: (aberto: boolean) => void;
+}) {
   function definir(despesas: Despesa[]) {
     onChange((atual) => ({ ...atual, despesas }));
   }
   function adicionar(parcial: Partial<Despesa>) {
+    onAberto(true);
     definir([
       ...formulario.despesas,
       {
@@ -679,81 +773,88 @@ function Despesas({ formulario, onChange }: { formulario: Formulario; onChange: 
 
   return (
     <section className="bloco" data-tour="despesas">
-      <h3>Outras despesas</h3>
-      <div className="linha-acoes">
-        <button type="button" className="secundario" onClick={() => adicionar({ nome: "Ads", tipo: "percentual", base: "preco_efetivo" })}>
-          Ads
-        </button>
-        <button type="button" className="secundario" onClick={() => adicionar({ nome: "Afiliados", tipo: "percentual", base: "preco_efetivo" })}>
-          Afiliados
-        </button>
-        <button type="button" className="secundario" onClick={() => adicionar({ nome: "Gestor", tipo: "percentual", base: "preco_efetivo" })}>
-          Gestor
-        </button>
-        <button type="button" className="secundario" onClick={() => adicionar({ nome: "Antecipação", tipo: "percentual", base: "repasse", noRepasse: true })}>
-          Antecipação
-        </button>
-      </div>
-      {formulario.despesas.map((despesa) => (
-        <div className="despesa" key={despesa.id}>
-          <div className="dupla">
-            <label className="campo">
-              <span className="rotulo">Nome</span>
-              <input
-                value={despesa.nome}
-                onChange={(evento) => definir(formulario.despesas.map((item) => (item.id === despesa.id ? { ...item, nome: evento.target.value } : item)))}
-              />
-            </label>
-            <CampoNumero
-              label={despesa.tipo === "fixo" ? "Valor (R$)" : "Percentual"}
-              value={despesa.valor}
-              vazio={0}
-              onChange={(valor) => definir(formulario.despesas.map((item) => (item.id === despesa.id ? { ...item, valor: valor ?? 0 } : item)))}
-            />
-          </div>
-          <div className="dupla">
-            <label className="campo">
-              <span className="rotulo">Tipo</span>
-              <select
-                value={despesa.tipo}
-                onChange={(evento) =>
-                  definir(formulario.despesas.map((item) => (item.id === despesa.id ? { ...item, tipo: evento.target.value as Despesa["tipo"] } : item)))
-                }
-              >
-                <option value="percentual">Percentual</option>
-                <option value="fixo">Valor fixo</option>
-              </select>
-            </label>
-            <label className="campo">
-              <span className="rotulo">Base</span>
-              <select
-                value={despesa.base}
-                disabled={despesa.tipo === "fixo"}
-                onChange={(evento) =>
-                  definir(formulario.despesas.map((item) => (item.id === despesa.id ? { ...item, base: evento.target.value as Despesa["base"] } : item)))
-                }
-              >
-                {BASES.map((base) => (
-                  <option key={base.id} value={base.id}>
-                    {base.nome}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <div className="linha-acoes">
-            <Check
-              checked={despesa.noRepasse}
-              onChange={(noRepasse) => definir(formulario.despesas.map((item) => (item.id === despesa.id ? { ...item, noRepasse } : item)))}
-            >
-              Descontar do repasse
-            </Check>
-            <button type="button" className="texto" onClick={() => definir(formulario.despesas.filter((item) => item.id !== despesa.id))}>
-              Remover
-            </button>
-          </div>
+      <details className="avancados taxas-recolhiveis" open={aberto} onToggle={(evento) => onAberto(evento.currentTarget.open)}>
+        <summary>
+          <span>
+            <strong>Outras despesas</strong>
+            <small>{formulario.despesas.length ? `${formulario.despesas.length} despesa(s)` : "Ads, afiliados e outros — fechado"}</small>
+          </span>
+        </summary>
+        <div className="linha-acoes">
+          <button type="button" className="secundario" onClick={() => adicionar({ nome: "Ads", tipo: "percentual", base: "preco_efetivo" })}>
+            Ads
+          </button>
+          <button type="button" className="secundario" onClick={() => adicionar({ nome: "Afiliados", tipo: "percentual", base: "preco_efetivo" })}>
+            Afiliados
+          </button>
+          <button type="button" className="secundario" onClick={() => adicionar({ nome: "Gestor", tipo: "percentual", base: "preco_efetivo" })}>
+            Gestor
+          </button>
+          <button type="button" className="secundario" onClick={() => adicionar({ nome: "Antecipação", tipo: "percentual", base: "repasse", noRepasse: true })}>
+            Antecipação
+          </button>
         </div>
-      ))}
+        {formulario.despesas.map((despesa) => (
+          <div className="despesa" key={despesa.id}>
+            <div className="dupla">
+              <label className="campo">
+                <span className="rotulo">Nome</span>
+                <input
+                  value={despesa.nome}
+                  onChange={(evento) => definir(formulario.despesas.map((item) => (item.id === despesa.id ? { ...item, nome: evento.target.value } : item)))}
+                />
+              </label>
+              <CampoNumero
+                label={despesa.tipo === "fixo" ? "Valor (R$)" : "Percentual"}
+                value={despesa.valor}
+                vazio={0}
+                onChange={(valor) => definir(formulario.despesas.map((item) => (item.id === despesa.id ? { ...item, valor: valor ?? 0 } : item)))}
+              />
+            </div>
+            <div className="dupla">
+              <label className="campo">
+                <span className="rotulo">Tipo</span>
+                <select
+                  value={despesa.tipo}
+                  onChange={(evento) =>
+                    definir(formulario.despesas.map((item) => (item.id === despesa.id ? { ...item, tipo: evento.target.value as Despesa["tipo"] } : item)))
+                  }
+                >
+                  <option value="percentual">Percentual</option>
+                  <option value="fixo">Valor fixo</option>
+                </select>
+              </label>
+              <label className="campo">
+                <span className="rotulo">Base</span>
+                <select
+                  value={despesa.base}
+                  disabled={despesa.tipo === "fixo"}
+                  onChange={(evento) =>
+                    definir(formulario.despesas.map((item) => (item.id === despesa.id ? { ...item, base: evento.target.value as Despesa["base"] } : item)))
+                  }
+                >
+                  {BASES.map((base) => (
+                    <option key={base.id} value={base.id}>
+                      {base.nome}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="linha-acoes">
+              <Check
+                checked={despesa.noRepasse}
+                onChange={(noRepasse) => definir(formulario.despesas.map((item) => (item.id === despesa.id ? { ...item, noRepasse } : item)))}
+              >
+                Descontar do repasse
+              </Check>
+              <button type="button" className="texto" onClick={() => definir(formulario.despesas.filter((item) => item.id !== despesa.id))}>
+                Remover
+              </button>
+            </div>
+          </div>
+        ))}
+      </details>
     </section>
   );
 }

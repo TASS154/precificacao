@@ -41,6 +41,12 @@ export function preferenciasCompletas(parcial?: Partial<Preferencias>): Preferen
     presetsImposto: (parcial?.presetsImposto?.length ? parcial.presetsImposto : base.presetsImposto).map((item) =>
       normalizarPreset(item),
     ),
+    tiposImposto: Array.isArray(parcial?.tiposImposto)
+      ? parcial.tiposImposto
+          .filter((item) => item && typeof item.nome === "string" && typeof item.aliquota === "number")
+          .map((item) => ({ nome: item.nome.trim(), aliquota: item.aliquota }))
+          .filter((item) => item.nome)
+      : base.tiposImposto,
     configs: configsCompletas(parcial?.configs),
   };
 }

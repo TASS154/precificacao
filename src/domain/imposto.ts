@@ -1,19 +1,71 @@
-import type { BaseTributavel, Formulario, ImpostoExtra, Preferencias, PresetImposto, Produto } from "./types";
+import type { BaseTributavel, Formulario, ImpostoExtra, Preferencias, PresetImposto, Produto, TipoImpostoSalvo } from "./types";
 
+/** Hipóteses editáveis para precificação — não substituem o contador. */
 export const TIPOS_IMPOSTO = [
-  "Simples Nacional",
-  "Lucro presumido",
-  "Lucro real",
-  "MEI",
-  "ICMS",
-  "ISS",
-  "PIS/COFINS",
-  "IPI",
+  { nome: "Simples Nacional", aliquota: 9, nota: "Anexo I comércio: faixa inicial 4%; 9% é hipótese de faixa intermediária." },
+  { nome: "Lucro presumido", aliquota: 5.93, nota: "PIS 0,65% + COFINS 3% + IRPJ/CSLL sobre presunção de comércio (~2,28%). ICMS/ISS à parte." },
+  { nome: "Lucro real", aliquota: 9.25, nota: "PIS 1,65% + COFINS 7,6% sobre receita (não cumulativo). IRPJ/CSLL incidem sobre o lucro." },
+  { nome: "MEI", aliquota: 0, nota: "MEI paga DAS fixo, não percentual sobre a venda. Use 0 e ajuste se quiser provisionar." },
+  { nome: "ICMS", aliquota: 18, nota: "Alíquota interna comum em vários estados para mercadorias; varia por UF e NCM." },
+  { nome: "ISS", aliquota: 5, nota: "Municipal; faixas usuais entre 2% e 5%." },
+  { nome: "PIS/COFINS", aliquota: 3.65, nota: "Regime cumulativo (presumido): 0,65% + 3%. No lucro real não cumulativo soma 9,25%." },
+  { nome: "IPI", aliquota: 10, nota: "Varia muito por NCM; 10% é só ponto de partida editável." },
 ] as const;
 
-export function tipoDeImposto(nome: string): (typeof TIPOS_IMPOSTO)[number] | "outro" {
+export type NomeTipoPadrao = (typeof TIPOS_IMPOSTO)[number]["nome"];
+
+export function aliquotaDoTipo(nome: string, extras: TipoImpostoSalvo[] = []): number | null {
   const limpo = nome.trim().toLocaleLowerCase("pt-BR");
-  return TIPOS_IMPOSTO.find((tipo) => tipo.toLocaleLowerCase("pt-BR") === limpo) ?? "outro";
+  const padrao = TIPOS_IMPOSTO.find((tipo) => tipo.nome.toLocaleLowerCase("pt-BR") === limpo);
+  if (padrao) return padrao.aliquota;
+  const salvo = extras.find((tipo) => tipo.nome.trim().toLocaleLowerCase("pt-BR") === limpo);
+  return salvo ? salvo.aliquota : null;
+}
+
+export function tipoDeImposto(nome: string, extras: TipoImpostoSalvo[] = []): string | "outro" {
+  const limpo = nome.trim().toLocaleLowerCase("pt-BR");
+  if (!limpo) return "outro";
+  if (TIPOS_IMPOSTO.some((tipo) => tipo.nome.toLocaleLowerCase("pt-BR") === limpo)) return nome.trim();
+  if (extras.some((tipo) => tipo.nome.trim().toLocaleLowerCase("pt-BR") === limpo)) return nome.trim();
+  return "outro";
+}
+
+export function listaTiposImposto(extras: TipoImpostoSalvo[] = []): TipoImpostoSalvo[] {
+  const vistos = new Set<string>();
+  const saida: TipoImpostoSalvo[] = [];
+  for (const tipo of TIPOS_IMPOSTO) {
+    const chave = tipo.nome.toLocaleLowerCase("pt-BR");
+    vistos.add(chave);
+    saida.push({ nome: tipo.nome, aliquota: tipo.aliquota });
+  }
+  for (const tipo of extras) {
+    const nome = tipo.nome.trim();
+    if (!nome) continue;
+    const chave = nome.toLocaleLowerCase("pt-BR");
+    if (vistos.has(chave)) continue;
+    vistos.add(chave);
+    saida.push({ nome, aliquota: tipo.aliquota });
+  }
+  return saida;
+}
+
+export function incluirTipoImposto(lista: TipoImpostoSalvo[], tipo: TipoImpostoSalvo): TipoImpostoSalvo[] {
+  const nome = tipo.nome.trim();
+  if (!nome) return lista;
+  if (TIPOS_IMPOSTO.some((item) => item.nome.toLocaleLowerCase("pt-BR") === nome.toLocaleLowerCase("pt-BR"))) {
+    return lista;
+  }
+  const chave = nome.toLocaleLowerCase("pt-BR");
+  const indice = lista.findIndex((item) => item.nome.trim().toLocaleLowerCase("pt-BR") === chave);
+  const item = { nome, aliquota: tipo.aliquota };
+  if (indice < 0) return [item, ...lista].slice(0, 30);
+  const copia = lista.slice();
+  copia[indice] = item;
+  return copia;
+}
+
+export function textoAliquota(valor: number): string {
+  return String(valor).replace(".", ",");
 }
 
 export interface ImpostoEdicao {
@@ -164,5 +216,6 @@ export function preferenciaDoImposto(preferencias: Preferencias, preset: PresetI
     impostoAliquota: String(preset.aliquota).replace(".", ","),
     impostoBase: preset.base,
     presetsImposto: incluirPreset(preferencias.presetsImposto, preset),
+    tiposImposto: incluirTipoImposto(preferencias.tiposImposto, { nome: preset.nome, aliquota: preset.aliquota }),
   };
 }

@@ -5,10 +5,11 @@ import {
   extrasNumericos,
   formularioDoProduto,
   impostoDaEdicao,
+  incluirTipoImposto,
   preferenciaDoImposto,
   type ImpostoEdicao,
 } from "../domain/imposto";
-import type { BancoLocal, Cotacao, Formulario, ModoCusto, Preferencias, PresetImposto, Produto, SimulacaoSalva } from "../domain/types";
+import type { BancoLocal, Cotacao, Formulario, ModoCusto, Preferencias, PresetImposto, Produto, SimulacaoSalva, TipoImpostoSalvo } from "../domain/types";
 import { parseNumero } from "../domain/money";
 import { carregarNuvem, mesclarBancos, salvarNuvem } from "../nuvem";
 import { carregarBanco, formularioCompleto, persistirBanco } from "../storage";
@@ -16,8 +17,8 @@ import { visitanteLocal } from "../visitante";
 import { type Aba } from "./Abas";
 import { Custo, previaDoRascunho, produtoDoRascunho, rascunhoDoProduto, rascunhoVazio, type RascunhoCusto } from "./Custo";
 import { Galeria, GuardarProduto } from "./Galeria";
+import { Menu } from "./Menu";
 import { Simulador } from "./Simulador";
-import { Tutorial } from "./Tutorial";
 import { textoNumero } from "./resolve";
 
 export function App() {
@@ -27,8 +28,7 @@ export function App() {
   const [versao, setVersao] = useState(0);
   const [avisoSalvo, setAvisoSalvo] = useState("");
   const [avisoSaindo, setAvisoSaindo] = useState(false);
-  const [tutorialAberto, setTutorialAberto] = useState(() => visitanteLocal() == null);
-  const [tutorialManual, setTutorialManual] = useState(false);
+  const [menuAberto, setMenuAberto] = useState(() => visitanteLocal() == null);
   const [tourAlvo, setTourAlvo] = useState<string | null>(null);
   const [parteTour, setParteTour] = useState<"item" | "item-imposto" | "empresa" | null>(null);
   const [tourGuardar, setTourGuardar] = useState(false);
@@ -207,18 +207,26 @@ export function App() {
     setParteTour(null);
   }
 
-  function abrirTutorial() {
-    setTutorialManual(true);
-    setTutorialAberto(true);
+  function abrirMenu() {
+    setMenuAberto(true);
   }
 
-  function fecharTutorial() {
-    setTutorialAberto(false);
-    setTutorialManual(false);
+  function fecharMenu() {
+    setMenuAberto(false);
     setTourAlvo(null);
     definirGuardarTour(null);
     restaurarCusto();
     setAba("ideal");
+  }
+
+  function registrarTipo(tipo: TipoImpostoSalvo) {
+    setBanco((atual) => ({
+      ...atual,
+      preferencias: {
+        ...atual.preferencias,
+        tiposImposto: incluirTipoImposto(atual.preferencias.tiposImposto, tipo),
+      },
+    }));
   }
 
   function abrirGuardar() {
@@ -257,13 +265,26 @@ export function App() {
       valorNota: dados.imposto.base === "nota" ? parseNumero(dados.imposto.valorNota) : null,
       extras,
     });
-    setBanco((atual) => ({
-      ...atual,
-      preferencias: montado?.preferencias ?? atual.preferencias,
-      produtos: atual.produtos.some((item) => item.id === produto.id)
-        ? atual.produtos.map((item) => (item.id === produto.id ? produto : item))
-        : [produto, ...atual.produtos],
-    }));
+    setBanco((atual) => {
+      let preferencias = montado?.preferencias ?? atual.preferencias;
+      preferencias = {
+        ...preferencias,
+        tiposImposto: incluirTipoImposto(
+          incluirTipoImposto(preferencias.tiposImposto, { nome: dados.imposto.nome, aliquota }),
+          { nome: dados.tipoEmpresa, aliquota: parseNumero(dados.aliquotaEmpresa) ?? aliquota },
+        ),
+      };
+      for (const extra of extras) {
+        if (extra.nome) preferencias = { ...preferencias, tiposImposto: incluirTipoImposto(preferencias.tiposImposto, extra) };
+      }
+      return {
+        ...atual,
+        preferencias,
+        produtos: atual.produtos.some((item) => item.id === produto.id)
+          ? atual.produtos.map((item) => (item.id === produto.id ? produto : item))
+          : [produto, ...atual.produtos],
+      };
+    });
     usarProduto(produto);
     setGuardarAberto(false);
     setAvisoSalvo("Produto guardado.");
@@ -293,9 +314,9 @@ export function App() {
   return (
     <div className="app">
       <main>
-        {tutorialAberto ? null : (
-          <button type="button" className="tour-abrir" onClick={abrirTutorial}>
-            Tutorial
+        {menuAberto ? null : (
+          <button type="button" className="tour-abrir" onClick={abrirMenu}>
+            Menu
           </button>
         )}
         <div className={`modo-palco ${fase} ${sentido}`} key={visivel}>
@@ -330,6 +351,8 @@ export function App() {
                 usarProduto(produto);
               }}
               onGuardar={galeriaAberta || guardarAberto ? undefined : abrirGuardar}
+              tiposSalvos={banco.preferencias.tiposImposto}
+              onRegistrarTipo={registrarTipo}
               tourAlvo={tourAlvo}
             />
           )}
@@ -378,8 +401,11 @@ export function App() {
         />
       ) : null}
 
-      {tutorialAberto && !galeriaAberta && (!guardarAberto || tourGuardar) ? (
-        <Tutorial
+      {menuAberto && !galeriaAberta && (!guardarAberto || tourGuardar) ? (
+        <Menu
+          aberto={menuAberto}
+          produtos={banco.produtos}
+          presets={banco.preferencias.presetsImposto}
           modo={visivel}
           custoModo={rascunho.modo}
           guardarParte={parteTour}
@@ -387,8 +413,12 @@ export function App() {
           onCustoCompleto={mostrarCustoCompleto}
           onGuardar={definirGuardarTour}
           onDestacar={setTourAlvo}
-          onFechar={fecharTutorial}
-          manual={tutorialManual}
+          onFechar={fecharMenu}
+          onAbrirProdutos={() => setGaleriaAberta(true)}
+          onUsarProduto={(produto) => {
+            usarProduto(produto);
+            if (aba === "custo") setAba("ideal");
+          }}
         />
       ) : null}
 
@@ -396,6 +426,7 @@ export function App() {
         <GuardarProduto
           inicial={guardarInicial}
           presets={banco.preferencias.presetsImposto}
+          tiposSalvos={banco.preferencias.tiposImposto}
           notaNaTemu={banco.formulario.marketplace === "temu"}
           partePedido={parteTour}
           onFechar={() => {
@@ -404,6 +435,7 @@ export function App() {
             setParteTour(null);
             setGuardarAberto(false);
           }}
+          onRegistrarTipo={registrarTipo}
           onGuardar={guardar}
           onSalvarLista={salvarLista}
         />
