@@ -134,7 +134,7 @@ export function Simulador({
   }, [versao]);
 
   const desatualizado =
-    painel.tipo !== "vazio" && painel.tipo !== "motivos" && baseCalculada !== "" && baseCalculada !== JSON.stringify(formulario);
+    painel.tipo !== "vazio" && baseCalculada !== "" && baseCalculada !== JSON.stringify(formulario);
 
   useEffect(() => {
     if (!desatualizado || sincronizando.current) return;
