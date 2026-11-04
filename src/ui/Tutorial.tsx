@@ -1,9 +1,7 @@
 import { useEffect, useState } from "react";
-import { nomeJaApresentado, registrarApresentacao } from "../nuvem";
 import type { ModoCusto } from "../domain/types";
-import { guardarVisitanteLocal, nomeCompleto, visitanteLocal } from "../visitante";
+import { guardarVisitanteLocal, visitanteLocal } from "../visitante";
 import { type Aba } from "./Abas";
-import { Campo } from "./Campo";
 
 type ParteGuardar = "item" | "item-imposto" | "empresa";
 
@@ -45,13 +43,13 @@ const PASSOS: Passo[] = [
     modo: "ideal",
     alvo: "imposto",
     titulo: "Imposto desta conta",
-    texto: "Aqui aparece a alíquota que entra no cálculo. Nome, CNPJ e se o imposto incide na venda ou na nota ficam no +.",
+    texto: "Ajuste o tipo e a alíquota que entram no cálculo. CNPJ e detalhes da empresa ficam no +.",
   },
   {
     modo: "ideal",
     alvo: "taxas",
     titulo: "Taxas da loja",
-    texto: "Comissão, tarifa e frete desta plataforma. Deixe em branco para usar a tabela. Se a sua conta tiver outro percentual, escreva por cima.",
+    texto: "A tabela da plataforma já entra sozinha. O bloco fica fechado; abra a setinha só se a sua conta tiver outra comissão, tarifa ou frete.",
   },
   {
     modo: "ideal",
@@ -117,13 +115,13 @@ const PASSOS: Passo[] = [
     modo: "lucro",
     alvo: "imposto",
     titulo: "Imposto desta conta",
-    texto: "A alíquota que sai desta venda. Para mudar nome, CNPJ ou a base, use o +.",
+    texto: "Tipo e alíquota desta venda. CNPJ e base da empresa ficam no +.",
   },
   {
     modo: "lucro",
     alvo: "taxas",
     titulo: "Taxas da loja",
-    texto: "Comissão, tarifa e frete descontados deste preço. Em branco, vale a tabela da plataforma.",
+    texto: "A tabela já calcula sozinha. Abra o menu só para sobrescrever comissão, tarifa ou frete da sua conta.",
   },
   {
     modo: "lucro",
@@ -240,7 +238,6 @@ export function Tutorial({
   onGuardar,
   onDestacar,
   onFechar,
-  manual = false,
 }: {
   modo: Aba;
   custoModo: ModoCusto;
@@ -252,13 +249,15 @@ export function Tutorial({
   onFechar: () => void;
   manual?: boolean;
 }) {
-  const [nome, setNome] = useState("");
-  const [erro, setErro] = useState("");
-  const [passo, setPasso] = useState(() => (manual && visitanteLocal() ? 0 : -1));
+  const [passo, setPasso] = useState(0);
   const [caixa, setCaixa] = useState<{ top: number; left: number; width: number; height: number } | null>(null);
-  const [aguardando, setAguardando] = useState(false);
 
-  const atual = passo >= 0 ? PASSOS[passo] : null;
+  const atual = PASSOS[passo] ?? null;
+
+  useEffect(() => {
+    if (visitanteLocal()) return;
+    guardarVisitanteLocal("Convidado");
+  }, []);
 
   useEffect(() => {
     if (passo < 0) return;
@@ -309,31 +308,6 @@ export function Tutorial({
     };
   }, [passo, modo, custoModo, guardarParte]);
 
-  async function continuarNome() {
-    const limpo = nome.trim().replace(/\s+/g, " ");
-    if (!nomeCompleto(limpo)) {
-      setErro("Escreva o nome e o sobrenome.");
-      return;
-    }
-    setAguardando(true);
-    setErro("");
-    try {
-      const conhecido = await nomeJaApresentado(limpo);
-      guardarVisitanteLocal(limpo);
-      if (conhecido && !manual) {
-        onFechar();
-        return;
-      }
-      if (!conhecido) await registrarApresentacao(limpo);
-      setPasso(0);
-    } catch {
-      guardarVisitanteLocal(limpo);
-      setPasso(0);
-    } finally {
-      setAguardando(false);
-    }
-  }
-
   function avancar() {
     if (passo >= PASSOS.length - 1) onFechar();
     else setPasso((valor) => valor + 1);
@@ -365,32 +339,21 @@ export function Tutorial({
             : undefined
         }
       >
-        {passo < 0 ? (
-          <>
-            <h2 id="tour-titulo">Seu nome</h2>
-            <Campo label="Nome completo" value={nome} onChange={setNome} inputMode="text" />
-            {erro ? <p className="nota">{erro}</p> : null}
-            <button type="button" className="primario" onClick={continuarNome} disabled={aguardando}>
-              {aguardando ? "Salvando…" : "Continuar"}
+        <div className="painel-troca" key={passo}>
+          <p className="kicker">
+            {passo + 1} de {PASSOS.length}
+          </p>
+          <h2 id="tour-titulo">{atual?.titulo}</h2>
+          <p className="intro">{atual?.texto}</p>
+          <div className="linha-acoes">
+            <button type="button" className="secundario" onClick={onFechar}>
+              Pular
             </button>
-          </>
-        ) : (
-          <div className="painel-troca" key={passo}>
-            <p className="kicker">
-              {passo + 1} de {PASSOS.length}
-            </p>
-            <h2 id="tour-titulo">{atual?.titulo}</h2>
-            <p className="intro">{atual?.texto}</p>
-            <div className="linha-acoes">
-              <button type="button" className="secundario" onClick={onFechar}>
-                Pular
-              </button>
-              <button type="button" className="primario" onClick={avancar}>
-                {passo >= PASSOS.length - 1 ? "Começar" : "Próximo"}
-              </button>
-            </div>
+            <button type="button" className="primario" onClick={avancar}>
+              {passo >= PASSOS.length - 1 ? "Começar" : "Próximo"}
+            </button>
           </div>
-        )}
+        </div>
       </div>
     </div>
   );

@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { FONTES } from "../domain/defaults";
 import { calcularPrecoIdeal, cotar } from "../domain/engine";
 import { impostoDiverge } from "../domain/imposto";
+import { formatBRL } from "../domain/money";
 import { MARKETPLACES } from "../domain/types";
 import type { Cotacao, Despesa, Formulario, Meta, Produto, ResultadoIdeal } from "../domain/types";
 import { Abas, GuardarFixo, type Aba } from "./Abas";
 import { Campo, CampoNumero, Check, Opcao } from "./Campo";
+import { TipoImposto } from "./ImpostoCampos";
 import { ListaMotivos, ResultadoIdealPainel, ResultadoLucroPainel } from "./Resultado";
 import { sincronizarMetas, resolver } from "./resolve";
 
@@ -28,10 +30,12 @@ export function Simulador({
   formulario,
   onChange,
   produtoAtual,
+  produtos,
   versao,
   onSalvarSimulacao,
   onAba,
   onEscolher,
+  onUsarProduto,
   onGuardar,
   tourAlvo = null,
 }: {
@@ -40,10 +44,12 @@ export function Simulador({
   formulario: Formulario;
   onChange: (updater: (form: Formulario) => Formulario) => void;
   produtoAtual: Produto | null;
+  produtos: Produto[];
   versao: number;
   onSalvarSimulacao: (nome: string, calculadora: "ideal" | "lucro", resumo: Cotacao) => void;
   onAba: (aba: Aba) => void;
   onEscolher: () => void;
+  onUsarProduto: (produto: Produto) => void;
   onGuardar?: () => void;
   tourAlvo?: string | null;
 }) {
@@ -51,9 +57,11 @@ export function Simulador({
   const [nomeSimulacao, setNomeSimulacao] = useState(formulario.nomeProduto);
   const [baseCalculada, setBaseCalculada] = useState("");
   const [avancados, setAvancados] = useState(formulario.referencia !== "lucro");
+  const [taxasAbertas, setTaxasAbertas] = useState(false);
   const ancora = useRef<HTMLDivElement>(null);
   const formularioRef = useRef(formulario);
   const modoAnterior = useRef(modo);
+  const sincronizando = useRef(false);
   formularioRef.current = formulario;
 
   useEffect(() => {
@@ -62,6 +70,7 @@ export function Simulador({
 
   useEffect(() => {
     if (tourAlvo === "meta-avancada") setAvancados(true);
+    if (tourAlvo === "taxas") setTaxasAbertas(true);
   }, [tourAlvo]);
 
   useEffect(() => {
@@ -75,36 +84,16 @@ export function Simulador({
     onChange((atual) => ({ ...atual, ...parcial }));
   }
 
-  useEffect(() => {
-    if (versao === 0) return;
-    const form = formularioRef.current;
-    const resolvido = resolver(form, modo);
-    if (!resolvido.entrada || resolvido.motivos.length || (modo === "ideal" && !resolvido.meta)) {
-      setPainel({ tipo: "motivos", motivos: resolvido.motivos });
-      return;
-    }
-    if (modo === "ideal" && resolvido.meta) {
-      const resultado = calcularPrecoIdeal(resolvido.entrada, resolvido.meta);
-      setPainel({ tipo: "ideal", resultado, meta: resolvido.meta });
-      setBaseCalculada(JSON.stringify(form));
-    } else {
-      const cotacao = cotar(resolvido.entrada);
-      const proximo = sincronizarMetas(form, cotacao, "lucro");
-      onChange(() => proximo);
-      setBaseCalculada(JSON.stringify(proximo));
-      setPainel({ tipo: "lucro", cotacao, meta: resolvido.meta });
-    }
-    ancora.current?.scrollTo({ top: 0 });
-  }, [versao]);
-
   function executar() {
     const form = formularioRef.current;
     const resolvido = resolver(form, modo);
     if (!resolvido.entrada || resolvido.motivos.length || (modo === "ideal" && !resolvido.meta)) {
       setPainel({ tipo: "motivos", motivos: resolvido.motivos });
+      setBaseCalculada(JSON.stringify(form));
       ancora.current?.scrollTo({ top: 0 });
       return;
     }
+    sincronizando.current = true;
     if (modo === "ideal" && resolvido.meta) {
       const resultado = calcularPrecoIdeal(resolvido.entrada, resolvido.meta);
       const proximo = resultado.cotacao ? sincronizarMetas(form, resultado.cotacao, "ideal") : form;
@@ -118,10 +107,24 @@ export function Simulador({
       setBaseCalculada(JSON.stringify(proximo));
       setPainel({ tipo: "lucro", cotacao, meta: resolvido.meta });
     }
+    window.setTimeout(() => {
+      sincronizando.current = false;
+    }, 0);
     ancora.current?.scrollTo({ top: 0 });
   }
 
-  const desatualizado = painel.tipo !== "vazio" && painel.tipo !== "motivos" && baseCalculada && baseCalculada !== JSON.stringify(formulario);
+  useEffect(() => {
+    if (versao === 0) return;
+    executar();
+  }, [versao]);
+
+  const desatualizado = painel.tipo !== "vazio" && painel.tipo !== "motivos" && baseCalculada !== "" && baseCalculada !== JSON.stringify(formulario);
+
+  useEffect(() => {
+    if (!desatualizado || sincronizando.current) return;
+    const timer = window.setTimeout(() => executar(), 220);
+    return () => window.clearTimeout(timer);
+  }, [formulario, desatualizado]);
   const custoNumero = Number(formulario.custoUnitario.replace(/\./g, "").replace(",", "."));
   const custoDiferente =
     formulario.produtoId != null &&
@@ -151,12 +154,7 @@ export function Simulador({
         ) : null}
 
         <section className="bloco">
-          <div className="cabeca-secao">
-            <h3>Produto</h3>
-            <button type="button" className="secundario" onClick={onEscolher}>
-              Escolher
-            </button>
-          </div>
+          <h3>Marketplace</h3>
           <div className="chips mercados" role="radiogroup" aria-label="Marketplace" data-tour="mercados">
             {MARKETPLACES.map((item) => (
               <button
@@ -171,19 +169,42 @@ export function Simulador({
               </button>
             ))}
           </div>
+          <ProdutoSalvos
+            produtos={produtos}
+            produtoAtual={produtoAtual}
+            onUsar={onUsarProduto}
+            onAbrirLista={onEscolher}
+          />
           <div className="dupla" data-tour="custo">
             <Campo label="Custo unitário" value={formulario.custoUnitario} onChange={(custoUnitario) => patch({ custoUnitario })} />
             <Campo label="Quantidade do kit" value={formulario.quantidade} onChange={(quantidade) => patch({ quantidade })} inputMode="numeric" />
           </div>
           <Campo tour="embalagem" label="Embalagem extra do kit" value={formulario.embalagemKit} onChange={(embalagemKit) => patch({ embalagemKit })} />
           {custoDiferente ? <p className="nota">Custo só nesta conta.</p> : null}
-          <p className="apoio" data-tour="imposto">
-            {`Imposto em uso: ${formulario.impostoNome || "Sem nome"} · ${formulario.impostoAliquota || "0"}% ${formulario.impostoBase === "nota" ? "sobre a nota" : "sobre a venda"}.`}
-          </p>
+          <div data-tour="imposto">
+            <TipoImposto nome={formulario.impostoNome} onChange={(impostoNome) => patch({ impostoNome, impostoPresetId: null })} />
+            <div className="dupla">
+              <Campo
+                label="Alíquota (%)"
+                value={formulario.impostoAliquota}
+                onChange={(impostoAliquota) => patch({ impostoAliquota })}
+              />
+              <label className="campo">
+                <span className="rotulo">Base</span>
+                <select
+                  value={formulario.impostoBase}
+                  onChange={(evento) => patch({ impostoBase: evento.target.value as Formulario["impostoBase"] })}
+                >
+                  <option value="venda">Sobre a venda</option>
+                  <option value="nota">Sobre a nota</option>
+                </select>
+              </label>
+            </div>
+          </div>
           {impostoDiverge(formulario, produtoAtual) ? <p className="nota">Imposto só nesta conta.</p> : null}
         </section>
 
-        <Regras formulario={formulario} onChange={onChange} />
+        <Regras formulario={formulario} onChange={onChange} aberto={taxasAbertas} onAberto={setTaxasAbertas} />
 
         <section className="bloco">
           <h3>{modo === "ideal" ? "Meta" : "Meta, se quiser comparar"}</h3>
@@ -233,8 +254,12 @@ export function Simulador({
       {onGuardar ? <GuardarFixo onGuardar={onGuardar} /> : null}
       </div>
 
-      <div className="resultado-coluna" ref={ancora} data-tour="resultado">
-        {desatualizado ? <p className="nota">Calcule de novo.</p> : null}
+      <div className={painel.tipo === "vazio" ? "resultado-coluna compacta" : "resultado-coluna"} ref={ancora} data-tour="resultado">
+        {desatualizado ? (
+          <button type="button" className="nota recalcular" onClick={executar}>
+            Calcule de novo.
+          </button>
+        ) : null}
         {painel.tipo === "vazio" ? (
           <section className="resultado espera">
             <p className="kicker">Resultado</p>
@@ -267,7 +292,126 @@ export function Simulador({
   );
 }
 
-function Regras({ formulario, onChange }: { formulario: Formulario; onChange: (updater: (form: Formulario) => Formulario) => void }) {
+function resumoTaxas(formulario: Formulario): string {
+  const mercado = MARKETPLACES.find((item) => item.id === formulario.marketplace)?.nome ?? "Marketplace";
+  switch (formulario.marketplace) {
+    case "shopee":
+      return formulario.configs.shopee.comissaoManual != null || formulario.configs.shopee.tarifaManual != null
+        ? `${mercado}: taxas manuais`
+        : `${mercado}: tabela automática`;
+    case "mercadolivre":
+      return `${mercado}: ${formulario.configs.ml.anuncio === "premium" ? "Premium" : "Clássico"} · ${String(formulario.configs.ml.comissao).replace(".", ",")}%`;
+    case "tiktok":
+      return formulario.configs.tiktok.comissaoManual != null || formulario.configs.tiktok.tarifaManual != null
+        ? `${mercado}: taxas manuais`
+        : `${mercado}: tabela automática`;
+    case "shein":
+      return `${mercado}: ${formulario.configs.shein.categoria === "vestuario" ? "vestuário" : "papelaria"}`;
+    case "temu":
+      return `${mercado}: comissão 0%`;
+    case "magalu":
+      return `${mercado}: ${String(formulario.configs.magalu.comissao).replace(".", ",")}% contratado`;
+    default:
+      return `${mercado}: tabela automática`;
+  }
+}
+
+function ProdutoSalvos({
+  produtos,
+  produtoAtual,
+  onUsar,
+  onAbrirLista,
+}: {
+  produtos: Produto[];
+  produtoAtual: Produto | null;
+  onUsar: (produto: Produto) => void;
+  onAbrirLista: () => void;
+}) {
+  const [aberto, setAberto] = useState(false);
+  const [busca, setBusca] = useState(produtoAtual?.nome ?? "");
+  const caixa = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setBusca(produtoAtual?.nome ?? "");
+  }, [produtoAtual?.id, produtoAtual?.nome]);
+
+  useEffect(() => {
+    if (!aberto) return;
+    function fechar(evento: MouseEvent) {
+      if (!caixa.current?.contains(evento.target as Node)) setAberto(false);
+    }
+    document.addEventListener("mousedown", fechar);
+    return () => document.removeEventListener("mousedown", fechar);
+  }, [aberto]);
+
+  const termo = busca.trim().toLocaleLowerCase("pt-BR");
+  const filtrados = produtos.filter((item) => item.nome.toLocaleLowerCase("pt-BR").includes(termo)).slice(0, 8);
+
+  return (
+    <div className="produto-salvos" ref={caixa} data-tour="produtos-salvos">
+      <label className="campo">
+        <span className="rotulo">Produtos salvos</span>
+        <input
+          value={busca}
+          placeholder={produtos.length ? "Buscar ou escolher" : "Nenhum produto salvo"}
+          onFocus={() => setAberto(true)}
+          onChange={(evento) => {
+            setBusca(evento.target.value);
+            setAberto(true);
+          }}
+        />
+      </label>
+      {aberto ? (
+        <ul className="produto-lista" role="listbox">
+          {filtrados.length ? (
+            filtrados.map((produto) => (
+              <li key={produto.id}>
+                <button
+                  type="button"
+                  className={produto.id === produtoAtual?.id ? "produto-opcao atual" : "produto-opcao"}
+                  onClick={() => {
+                    onUsar(produto);
+                    setBusca(produto.nome);
+                    setAberto(false);
+                  }}
+                >
+                  <strong>{produto.nome}</strong>
+                  <span>{formatBRL(produto.custoUnitario)}</span>
+                </button>
+              </li>
+            ))
+          ) : (
+            <li className="produto-vazia">{produtos.length ? "Nenhum nome bate com a busca." : "Use + para guardar um produto."}</li>
+          )}
+          <li>
+            <button
+              type="button"
+              className="produto-opcao lista"
+              onClick={() => {
+                setAberto(false);
+                onAbrirLista();
+              }}
+            >
+              Ver lista completa
+            </button>
+          </li>
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+function Regras({
+  formulario,
+  onChange,
+  aberto,
+  onAberto,
+}: {
+  formulario: Formulario;
+  onChange: (updater: (form: Formulario) => Formulario) => void;
+  aberto: boolean;
+  onAberto: (aberto: boolean) => void;
+}) {
   const fonte = FONTES[formulario.marketplace];
   function configs(updater: (configs: Formulario["configs"]) => Formulario["configs"]) {
     onChange((atual) => ({ ...atual, configs: updater(atual.configs) }));
@@ -275,7 +419,13 @@ function Regras({ formulario, onChange }: { formulario: Formulario; onChange: (u
 
   return (
     <section className="bloco" data-tour="taxas">
-      <h3>Taxas e logística</h3>
+      <details className="avancados taxas-recolhiveis" open={aberto} onToggle={(evento) => onAberto(evento.currentTarget.open)}>
+        <summary>
+          <span>
+            <strong>Taxas e logística</strong>
+            <small>{resumoTaxas(formulario)}</small>
+          </span>
+        </summary>
       {formulario.marketplace === "shopee" ? (
         <>
           <Check
@@ -502,6 +652,7 @@ function Regras({ formulario, onChange }: { formulario: Formulario; onChange: (u
       ) : null}
 
       <p className="apoio">{fonte.nota}</p>
+      </details>
     </section>
   );
 }

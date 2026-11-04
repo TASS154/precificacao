@@ -18,6 +18,7 @@
   --neutral: #5c5148;
   --neutral-bg: #f3eee8;
   font-family: "Outfit", "Segoe UI", sans-serif;
+  font-size: clamp(16px, 4.35vw, 17px);
   color: var(--ink);
   background: var(--paper);
 }
@@ -106,7 +107,7 @@ main {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) minmax(148px, 38dvh);
+  grid-template-rows: minmax(0, 1fr) auto;
 }
 .formulario {
   min-height: 0;
@@ -123,6 +124,7 @@ main {
 .formulario > * { width: min(680px, 100%); }
 .resultado-coluna {
   min-height: 0;
+  max-height: min(42dvh, 440px);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
@@ -136,7 +138,69 @@ main {
     #f6f0e6;
   border-top: 3px solid var(--wood);
 }
+.resultado-coluna.compacta {
+  max-height: none;
+  padding: 12px 18px 16px;
+}
 .resultado-coluna::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.nota.recalcular {
+  width: 100%;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.taxas-recolhiveis summary {
+  align-items: flex-start;
+}
+.taxas-recolhiveis summary span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.taxas-recolhiveis summary strong {
+  font-size: 1rem;
+}
+.taxas-recolhiveis summary small {
+  color: var(--muted);
+  font-weight: 500;
+}
+.produto-salvos { position: relative; }
+.produto-lista {
+  position: absolute;
+  z-index: 12;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+  max-height: min(40vh, 280px);
+  overflow: auto;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 12px 28px rgba(63, 41, 28, 0.14);
+}
+.produto-opcao {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+}
+.produto-opcao:hover, .produto-opcao.atual { background: #f3ebe2; }
+.produto-opcao.lista { color: var(--wood-deep); font-weight: 600; }
+.produto-opcao span { color: var(--muted); white-space: nowrap; }
+.produto-vazia { padding: 10px 12px; color: var(--muted); }
 .bloco, .cartao {
   background: var(--card);
   border: 1px solid var(--line);
@@ -151,7 +215,7 @@ main {
   border: 0;
   padding: 4px 2px 0;
 }
-.resultado.espera { margin: auto 0; color: var(--muted); max-width: 28ch; }
+.resultado.espera { margin: 0; color: var(--muted); max-width: none; }
 .intro, .apoio, .nota, .toast { color: var(--muted); line-height: 1.45; }
 .intro { margin-top: 6px; }
 .nota, .toast {
@@ -265,7 +329,6 @@ main {
   .modo-palco.entra, .modo-palco.sai, .toast, .toast.saindo, .tour-anel { animation: none; }
   .tour-furo, .tour-anel { transition: none; }
 }
-}
 .kicker {
   color: var(--wood);
   font-size: 0.78rem;
@@ -307,7 +370,7 @@ main {
   border-color: var(--wood);
 }
 .campo { display: grid; gap: 6px; margin-top: 12px; }
-.rotulo { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 0.92rem; }
+.rotulo { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 0.98rem; }
 .rotulo em {
   font-style: normal;
   color: var(--wood);
@@ -461,13 +524,25 @@ small { color: var(--muted); line-height: 1.35; }
   .cortina { place-items: center; }
 }
 
+@media (max-width: 380px) {
+  h2 { font-size: 1.45rem; }
+  h3 { font-size: 1.05rem; }
+  .formulario { padding: 18px 14px 76px; gap: 14px; }
+  .bloco, .cartao { padding: 14px 14px 16px; border-radius: 16px; }
+  .rotulo { font-size: 1rem; }
+  input, select { font-size: 1.08rem; }
+  .chip, .opcao, .secundario { padding: 0 12px; font-size: 0.98rem; }
+}
+
 @media (min-width: 980px) {
   .simulador { grid-template-columns: minmax(0, 1fr) 400px; grid-template-rows: minmax(0, 1fr); }
   .formulario { padding: 32px 36px 48px; }
   .resultado-coluna {
+    max-height: none;
     border-top: 0;
     border-left: 4px solid var(--wood);
     padding: 32px 26px 32px;
   }
+  .resultado-coluna.compacta { padding: 32px 26px 32px; }
   .bolha-fixa { right: 22px; bottom: 22px; }
 }

@@ -321,10 +321,14 @@ export function App() {
               formulario={banco.formulario}
               onChange={patchForm}
               produtoAtual={banco.produtos.find((item) => item.id === banco.formulario.produtoId) ?? null}
+              produtos={banco.produtos}
               versao={versao}
               onSalvarSimulacao={salvarSimulacao}
               onAba={setAba}
               onEscolher={() => setGaleriaAberta(true)}
+              onUsarProduto={(produto) => {
+                usarProduto(produto);
+              }}
               onGuardar={galeriaAberta || guardarAberto ? undefined : abrirGuardar}
               tourAlvo={tourAlvo}
             />

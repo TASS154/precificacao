@@ -114,7 +114,7 @@ export function Custo({
         <div className="cabeca-secao">
           <h2>Custo do produto</h2>
           <button type="button" className="secundario" onClick={onEscolher}>
-            Escolher
+            Produtos salvos
           </button>
         </div>
         <div data-tour="modos">
