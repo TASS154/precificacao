@@ -550,6 +550,7 @@ function calcularBruto(entrada: EntradaResolvida): Bruto & { avisoFaixa?: AvisoF
       bloqueios.push(`A despesa "${despesa.nome}" não pode ser negativa.`);
       continue;
     }
+    if (despesa.valor === 0) continue;
     let valor = despesa.valor;
     if (despesa.tipo === "percentual") {
       const base =
@@ -562,6 +563,7 @@ function calcularBruto(entrada: EntradaResolvida): Bruto & { avisoFaixa?: AvisoF
               : precoEfetivo;
       valor = (base * despesa.valor) / 100;
     }
+    if (Math.abs(valor) < 0.005) continue;
     linhas.push(
       linha(
         despesa.id,
