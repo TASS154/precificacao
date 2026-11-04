@@ -255,9 +255,12 @@ export function App() {
     } else {
       produto = produtoSimples(existente?.id ?? rascunho.id ?? crypto.randomUUID(), dados.nome, dados.custo);
     }
-    const montado = presetDaEdicao({ ...dados.imposto, nome: dados.tipoEmpresa, aliquota: dados.aliquotaEmpresa }, banco.preferencias);
+    const empresaPreenchida = Boolean(dados.tipoEmpresa.trim() && dados.aliquotaEmpresa.trim());
+    const montado = empresaPreenchida
+      ? presetDaEdicao({ ...dados.imposto, nome: dados.tipoEmpresa, aliquota: dados.aliquotaEmpresa, cnpj: dados.imposto.cnpj }, banco.preferencias)
+      : null;
     produto = aplicarImpostoNoProduto(produto, {
-      presetId: montado?.preset.id ?? dados.imposto.presetId,
+      presetId: dados.imposto.presetId,
       nome: dados.imposto.nome,
       cnpj: dados.imposto.cnpj,
       aliquota,
@@ -269,11 +272,17 @@ export function App() {
       let preferencias = montado?.preferencias ?? atual.preferencias;
       preferencias = {
         ...preferencias,
-        tiposImposto: incluirTipoImposto(
-          incluirTipoImposto(preferencias.tiposImposto, { nome: dados.imposto.nome, aliquota }),
-          { nome: dados.tipoEmpresa, aliquota: parseNumero(dados.aliquotaEmpresa) ?? aliquota },
-        ),
+        tiposImposto: incluirTipoImposto(preferencias.tiposImposto, { nome: dados.imposto.nome, aliquota }),
       };
+      if (empresaPreenchida) {
+        preferencias = {
+          ...preferencias,
+          tiposImposto: incluirTipoImposto(preferencias.tiposImposto, {
+            nome: dados.tipoEmpresa,
+            aliquota: parseNumero(dados.aliquotaEmpresa) ?? aliquota,
+          }),
+        };
+      }
       for (const extra of extras) {
         if (extra.nome) preferencias = { ...preferencias, tiposImposto: incluirTipoImposto(preferencias.tiposImposto, extra) };
       }

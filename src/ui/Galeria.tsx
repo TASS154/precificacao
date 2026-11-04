@@ -191,10 +191,18 @@ export function GuardarProduto({
 }) {
   const [nome, setNome] = useState(inicial.nome);
   const [custo, setCusto] = useState(inicial.custo);
-  const [imposto, setImposto] = useState(inicial.imposto);
+  const [item, setItem] = useState<ImpostoEdicao>(() => ({
+    ...inicial.imposto,
+    nome: inicial.imposto.nome,
+    aliquota: inicial.imposto.aliquota,
+  }));
+  const [empresa, setEmpresa] = useState<ImpostoEdicao>(() => ({
+    ...inicial.imposto,
+    extras: [],
+    valorNota: "",
+  }));
   const [aliquotaEmpresa, setAliquotaEmpresa] = useState(inicial.imposto.aliquota);
   const [aliquotaItem, setAliquotaItem] = useState(inicial.imposto.aliquota);
-  const [tipoItem, setTipoItem] = useState(inicial.imposto.nome);
   const [erro, setErro] = useState("");
   const [parte, setParte] = useState<"item" | "item-imposto" | "empresa">(partePedido ?? "item");
 
@@ -206,7 +214,8 @@ export function GuardarProduto({
     const custoNumero = parseNumero(custo);
     const aliquotaNumero = parseNumero(aliquotaItem);
     const aliquotaDaEmpresa = parseNumero(aliquotaEmpresa);
-    const nota = parseNumero(imposto.valorNota);
+    const nota = parseNumero(item.valorNota);
+    const empresaPreenchida = Boolean(empresa.nome.trim() || aliquotaEmpresa.trim() || empresa.cnpj.trim());
     if (!nome.trim()) {
       setParte("item");
       setErro("Dê um nome ao produto.");
@@ -217,37 +226,39 @@ export function GuardarProduto({
       setErro("Informe o custo do produto.");
       return;
     }
-    if (!tipoItem.trim() || aliquotaNumero == null || aliquotaNumero < 0 || aliquotaNumero >= 100) {
+    if (!item.nome.trim() || aliquotaNumero == null || aliquotaNumero < 0 || aliquotaNumero >= 100) {
       setParte("item-imposto");
       setErro("Escolha o tipo e a alíquota do item. Use 0 se não houver imposto.");
       return;
     }
-    if (!imposto.nome.trim() || aliquotaDaEmpresa == null || aliquotaDaEmpresa < 0 || aliquotaDaEmpresa >= 100) {
-      setParte("empresa");
-      setErro("Escolha o tipo e a alíquota da empresa.");
-      return;
-    }
-    if (!cnpjCompleto(imposto.cnpj)) {
-      setParte("empresa");
-      setErro("O CNPJ precisa ter 14 dígitos.");
-      return;
-    }
-    if (imposto.base === "nota" && !notaNaTemu && (nota == null || nota < 0)) {
+    if (item.base === "nota" && !notaNaTemu && (nota == null || nota < 0)) {
       setParte("item-imposto");
       setErro("Informe o valor da nota.");
       return;
     }
-    if (imposto.extras.some((item) => parseNumero(item.aliquota) == null)) {
+    if (item.extras.some((extra) => parseNumero(extra.aliquota) == null)) {
       setParte("item-imposto");
       setErro("Informe a alíquota de cada imposto extra.");
       return;
     }
+    if (empresaPreenchida) {
+      if (!empresa.nome.trim() || aliquotaDaEmpresa == null || aliquotaDaEmpresa < 0 || aliquotaDaEmpresa >= 100) {
+        setParte("empresa");
+        setErro("Para guardar a empresa, escolha o tipo e a alíquota.");
+        return;
+      }
+      if (!cnpjCompleto(empresa.cnpj)) {
+        setParte("empresa");
+        setErro("O CNPJ precisa ter 14 dígitos.");
+        return;
+      }
+    }
     onGuardar({
       nome: nome.trim(),
       custo: custoNumero,
-      imposto: { ...imposto, nome: tipoItem, aliquota: aliquotaItem },
-      tipoEmpresa: imposto.nome,
-      aliquotaEmpresa,
+      imposto: { ...item, aliquota: aliquotaItem },
+      tipoEmpresa: empresaPreenchida ? empresa.nome : "",
+      aliquotaEmpresa: empresaPreenchida ? aliquotaEmpresa : "",
     });
   }
 
@@ -275,32 +286,32 @@ export function GuardarProduto({
         ) : null}
         {parte === "item-imposto" ? (
           <ImpostoItem
-            valor={imposto}
+            valor={item}
             aliquota={aliquotaItem}
-            tipo={tipoItem}
+            tipo={item.nome}
             tiposSalvos={tiposSalvos}
             notaNaTemu={notaNaTemu}
             onAliquota={setAliquotaItem}
             onTipo={(tipo, sugerida) => {
-              setTipoItem(tipo);
+              setItem((atual) => ({ ...atual, nome: tipo, presetId: null }));
               if (sugerida != null) setAliquotaItem(String(sugerida).replace(".", ","));
             }}
             onRegistrarTipo={onRegistrarTipo}
-            onChange={(parcial) => setImposto((atual) => ({ ...atual, ...parcial }))}
+            onChange={(parcial) => setItem((atual) => ({ ...atual, ...parcial }))}
           />
         ) : null}
         {parte === "empresa" ? (
           <ImpostoEmpresa
-            valor={imposto}
+            valor={empresa}
             aliquota={aliquotaEmpresa}
             presets={presets}
             tiposSalvos={tiposSalvos}
             onAliquota={setAliquotaEmpresa}
             onRegistrarTipo={onRegistrarTipo}
-            onChange={(parcial) => setImposto((atual) => ({ ...atual, ...parcial }))}
+            onChange={(parcial) => setEmpresa((atual) => ({ ...atual, ...parcial }))}
             onSalvarLista={() => {
-              const id = onSalvarLista({ ...imposto, aliquota: aliquotaEmpresa });
-              if (id) setImposto((atual) => ({ ...atual, presetId: id }));
+              const id = onSalvarLista({ ...empresa, aliquota: aliquotaEmpresa });
+              if (id) setEmpresa((atual) => ({ ...atual, presetId: id }));
             }}
           />
         ) : null}
