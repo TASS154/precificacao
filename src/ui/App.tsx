@@ -11,7 +11,7 @@ import {
 } from "../domain/imposto";
 import type { BancoLocal, Cotacao, Formulario, ModoCusto, Preferencias, PresetImposto, Produto, SimulacaoSalva, TipoImpostoSalvo } from "../domain/types";
 import { parseNumero } from "../domain/money";
-import { carregarNuvem, mesclarBancos, salvarNuvem } from "../nuvem";
+import { carregarNuvem, salvarNuvem } from "../nuvem";
 import { carregarBanco, formularioCompleto, persistirBanco } from "../storage";
 import { visitanteLocal } from "../visitante";
 import { type Aba } from "./Abas";
@@ -53,7 +53,7 @@ export function App() {
     carregarNuvem()
       .then(async (remoto) => {
         if (!ativo) return;
-        if (remoto) setBanco(mesclarBancos(bancoRef.current, remoto));
+        if (remoto) setBanco(remoto);
         else await salvarNuvem(bancoRef.current);
       })
       .catch(() => {

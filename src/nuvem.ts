@@ -105,18 +105,49 @@ export async function registrarApresentacao(nome: string) {
   await setDoc(referencia, { nome: nome.trim(), criadoEm: serverTimestamp() });
 }
 
+function formularioParaNuvem(banco: BancoLocal) {
+  const form = formularioCompleto(banco.formulario);
+  return {
+    ...form,
+    despesas: form.despesas.filter((item) => item.ativa && item.valor !== 0),
+    impostosExtras: form.impostosExtras.filter((item) => item.nome.trim() && item.aliquota.trim()),
+  };
+}
+
 export async function salvarNuvem(banco: BancoLocal) {
   await setDoc(doc(db, COLECAO, DOC), {
-    formulario: limpo(formularioCompleto(banco.formulario)),
+    formulario: limpo(formularioParaNuvem(banco)),
     preferencias: limpo(preferenciasCompletas(banco.preferencias)),
     atualizadoEm: serverTimestamp(),
   });
   await espelharColecao(
     "produtos",
-    banco.produtos.map((produto) => {
-      const { atualizadoEm: _ignorado, ...resto } = produto;
-      return { id: produto.id, dados: { ...limpo(resto), atualizadoEm: serverTimestamp() } };
-    }),
+    banco.produtos
+      .filter((produto) => produto.id && produto.nome?.trim())
+      .map((produto) => {
+        const dados = limpo({
+          id: produto.id,
+          nome: produto.nome.trim(),
+          modo: produto.modo === "fabricacao" || produto.modo === "ambos" ? produto.modo : "revenda",
+          materiais: Array.isArray(produto.materiais) ? produto.materiais : [],
+          aquisicao: typeof produto.aquisicao === "number" ? produto.aquisicao : 0,
+          outros: Array.isArray(produto.outros) ? produto.outros : [],
+          perda: typeof produto.perda === "number" ? produto.perda : 0,
+          embalagem: typeof produto.embalagem === "number" ? produto.embalagem : 0,
+          custoUnitario: typeof produto.custoUnitario === "number" ? produto.custoUnitario : 0,
+          ...(produto.impostoPresetId ? { impostoPresetId: produto.impostoPresetId } : {}),
+          ...(produto.impostoNome != null ? { impostoNome: produto.impostoNome } : {}),
+          ...(produto.impostoCnpj != null ? { impostoCnpj: produto.impostoCnpj } : {}),
+          ...(typeof produto.impostoAliquota === "number" ? { impostoAliquota: produto.impostoAliquota } : {}),
+          ...(produto.impostoBase === "nota" || produto.impostoBase === "venda" ? { impostoBase: produto.impostoBase } : {}),
+          ...(typeof produto.valorNota === "number" ? { valorNota: produto.valorNota } : {}),
+          ...(Array.isArray(produto.impostosExtras) && produto.impostosExtras.length
+            ? { impostosExtras: produto.impostosExtras }
+            : {}),
+          atualizadoEm: serverTimestamp(),
+        });
+        return { id: produto.id, dados };
+      }),
   );
   await espelharColecao(
     "simulacoes",
