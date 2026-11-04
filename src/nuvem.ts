@@ -10,6 +10,7 @@ import {
   type DocumentData,
 } from "firebase/firestore";
 import type { BancoLocal, Produto, SimulacaoSalva } from "./domain/types";
+import { diagnosticarBanco, logNuvem, logNuvemErro } from "./diagnosticoNuvem";
 import { formularioCompleto, preferenciasCompletas } from "./storage";
 import { idDoNome } from "./visitante";
 import { db } from "./firebase";
@@ -78,6 +79,8 @@ async function espelharColecao(nome: "produtos" | "simulacoes", documentos: { id
   const referencia = collection(db, COLECAO, DOC, nome);
   const atual = await getDocs(referencia);
   const ids = new Set(documentos.map((item) => item.id));
+  const apagar = atual.docs.filter((item) => !ids.has(item.id)).map((item) => item.id);
+  logNuvem(`espelhar:${nome}:inicio`, { gravar: documentos.map((item) => item.id), apagar, totalOps: documentos.length + apagar.length });
   const lote = writeBatch(db);
   let operacoes = 0;
   for (const item of documentos) {
@@ -91,6 +94,7 @@ async function espelharColecao(nome: "produtos" | "simulacoes", documentos: { id
     }
   });
   if (operacoes) await lote.commit();
+  logNuvem(`espelhar:${nome}:ok`, { operacoes });
 }
 
 export async function nomeJaApresentado(nome: string): Promise<boolean> {
@@ -115,51 +119,86 @@ function formularioParaNuvem(banco: BancoLocal) {
 }
 
 export async function salvarNuvem(banco: BancoLocal) {
-  await setDoc(doc(db, COLECAO, DOC), {
-    formulario: limpo(formularioParaNuvem(banco)),
-    preferencias: limpo(preferenciasCompletas(banco.preferencias)),
-    atualizadoEm: serverTimestamp(),
+  const diag = diagnosticarBanco(banco);
+  logNuvem("salvar:inicio", diag.resumo);
+  if (diag.achados.length) logNuvem("salvar:achados-antes", diag.achados);
+
+  const formulario = limpo(formularioParaNuvem(banco));
+  const preferencias = limpo(preferenciasCompletas(banco.preferencias));
+  const produtos = banco.produtos
+    .filter((produto) => produto.id && produto.nome?.trim())
+    .map((produto) => {
+      const dados = limpo({
+        id: produto.id,
+        nome: produto.nome.trim(),
+        modo: produto.modo === "fabricacao" || produto.modo === "ambos" ? produto.modo : "revenda",
+        materiais: Array.isArray(produto.materiais) ? produto.materiais : [],
+        aquisicao: typeof produto.aquisicao === "number" ? produto.aquisicao : 0,
+        outros: Array.isArray(produto.outros) ? produto.outros : [],
+        perda: typeof produto.perda === "number" ? produto.perda : 0,
+        embalagem: typeof produto.embalagem === "number" ? produto.embalagem : 0,
+        custoUnitario: typeof produto.custoUnitario === "number" ? produto.custoUnitario : 0,
+        ...(produto.impostoPresetId ? { impostoPresetId: produto.impostoPresetId } : {}),
+        ...(produto.impostoNome != null ? { impostoNome: produto.impostoNome } : {}),
+        ...(produto.impostoCnpj != null ? { impostoCnpj: produto.impostoCnpj } : {}),
+        ...(typeof produto.impostoAliquota === "number" ? { impostoAliquota: produto.impostoAliquota } : {}),
+        ...(produto.impostoBase === "nota" || produto.impostoBase === "venda" ? { impostoBase: produto.impostoBase } : {}),
+        ...(typeof produto.valorNota === "number" ? { valorNota: produto.valorNota } : {}),
+        ...(Array.isArray(produto.impostosExtras) && produto.impostosExtras.length
+          ? { impostosExtras: produto.impostosExtras }
+          : {}),
+        atualizadoEm: serverTimestamp(),
+      });
+      return { id: produto.id, dados };
+    });
+  const simulacoes = banco.simulacoes.map((simulacao) => {
+    const criada = new Date(simulacao.criadaEm);
+    return {
+      id: simulacao.id,
+      dados: {
+        ...limpo(simulacao),
+        criadaEm: Timestamp.fromDate(Number.isNaN(criada.getTime()) ? new Date() : criada),
+      },
+    };
   });
-  await espelharColecao(
-    "produtos",
-    banco.produtos
-      .filter((produto) => produto.id && produto.nome?.trim())
-      .map((produto) => {
-        const dados = limpo({
-          id: produto.id,
-          nome: produto.nome.trim(),
-          modo: produto.modo === "fabricacao" || produto.modo === "ambos" ? produto.modo : "revenda",
-          materiais: Array.isArray(produto.materiais) ? produto.materiais : [],
-          aquisicao: typeof produto.aquisicao === "number" ? produto.aquisicao : 0,
-          outros: Array.isArray(produto.outros) ? produto.outros : [],
-          perda: typeof produto.perda === "number" ? produto.perda : 0,
-          embalagem: typeof produto.embalagem === "number" ? produto.embalagem : 0,
-          custoUnitario: typeof produto.custoUnitario === "number" ? produto.custoUnitario : 0,
-          ...(produto.impostoPresetId ? { impostoPresetId: produto.impostoPresetId } : {}),
-          ...(produto.impostoNome != null ? { impostoNome: produto.impostoNome } : {}),
-          ...(produto.impostoCnpj != null ? { impostoCnpj: produto.impostoCnpj } : {}),
-          ...(typeof produto.impostoAliquota === "number" ? { impostoAliquota: produto.impostoAliquota } : {}),
-          ...(produto.impostoBase === "nota" || produto.impostoBase === "venda" ? { impostoBase: produto.impostoBase } : {}),
-          ...(typeof produto.valorNota === "number" ? { valorNota: produto.valorNota } : {}),
-          ...(Array.isArray(produto.impostosExtras) && produto.impostosExtras.length
-            ? { impostosExtras: produto.impostosExtras }
-            : {}),
-          atualizadoEm: serverTimestamp(),
-        });
-        return { id: produto.id, dados };
-      }),
-  );
-  await espelharColecao(
-    "simulacoes",
-    banco.simulacoes.map((simulacao) => {
-      const criada = new Date(simulacao.criadaEm);
-      return {
-        id: simulacao.id,
-        dados: {
-          ...limpo(simulacao),
-          criadaEm: Timestamp.fromDate(Number.isNaN(criada.getTime()) ? new Date() : criada),
-        },
-      };
-    }),
-  );
+
+  try {
+    logNuvem("salvar:catalogo:inicio", {
+      prefKeys: Object.keys(preferencias),
+      formKeys: Object.keys(formulario),
+      presets: preferencias.presetsImposto?.length,
+      tipos: preferencias.tiposImposto?.length,
+      despesas: formulario.despesas?.length,
+      extras: formulario.impostosExtras?.length,
+    });
+    await setDoc(doc(db, COLECAO, DOC), {
+      formulario,
+      preferencias,
+      atualizadoEm: serverTimestamp(),
+    });
+    logNuvem("salvar:catalogo:ok");
+  } catch (erro) {
+    logNuvemErro("catalogo", erro, banco);
+    throw erro;
+  }
+
+  try {
+    await espelharColecao("produtos", produtos);
+  } catch (erro) {
+    logNuvemErro("produtos", erro, banco);
+    console.error(
+      "[nuvem] produtos payload",
+      produtos.map((item) => ({ id: item.id, keys: Object.keys(item.dados), nome: item.dados.nome, modo: item.dados.modo })),
+    );
+    throw erro;
+  }
+
+  try {
+    await espelharColecao("simulacoes", simulacoes);
+  } catch (erro) {
+    logNuvemErro("simulacoes", erro, banco);
+    throw erro;
+  }
+
+  logNuvem("salvar:fim-ok");
 }

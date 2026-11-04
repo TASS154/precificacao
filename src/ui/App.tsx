@@ -56,7 +56,8 @@ export function App() {
         if (remoto) setBanco(remoto);
         else await salvarNuvem(bancoRef.current);
       })
-      .catch(() => {
+      .catch((erro) => {
+        console.error("[app] carregar nuvem falhou", erro);
         if (ativo) setAvisoSalvo("Não foi possível atualizar os dados.");
       })
       .finally(() => {
@@ -93,7 +94,19 @@ export function App() {
   useEffect(() => {
     if (!nuvemPronta) return;
     const timer = window.setTimeout(() => {
-      salvarNuvem(banco).catch(() => setAvisoSalvo("Não foi possível salvar."));
+      console.info("[app] autosave disparado", {
+        produtos: banco.produtos.length,
+        simulacoes: banco.simulacoes.length,
+        impostoNome: banco.formulario.impostoNome,
+        despesas: banco.formulario.despesas.length,
+        presets: banco.preferencias.presetsImposto.length,
+        tipos: banco.preferencias.tiposImposto?.length ?? 0,
+      });
+      salvarNuvem(banco).catch((erro) => {
+        console.error("[app] autosave falhou", erro);
+        const code = typeof erro?.code === "string" ? erro.code : "";
+        setAvisoSalvo(code ? `Não foi possível salvar. (${code})` : "Não foi possível salvar.");
+      });
     }, 700);
     return () => window.clearTimeout(timer);
   }, [banco, nuvemPronta]);
