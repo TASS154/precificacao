@@ -1,0 +1,30 @@
+Feedback do cliente — 31/10/2026
+App: precificacao-beige.vercel.app
+Aparelho citado: Samsung Galaxy Z Fold6 (tela estreita / capa)
+
+---
+
+Pra iniciar, é necessário colocar o nome e sobrenome... acredito que não seja necessária.
+
+Acredito que por meu celular ser uma tela estreita. As letras ficaram pequenas. (Samsung fold z6.)
+
+Não sei se é comum, mas a calculadora estava na metade da tela e a outra metade seria o resultado.
+
+As opções de taxas do marketplace podem ser preenchidas sempre automaticamente. E ser um menu que recolhe. Remude, difícil demorada de mudarem as taxas, daí ele pode ficar recolhido e calcular. Sozinho, e aí quando mudar as taxas, a gente clica com a setinha pra baixo para abrir o menu e modificar.
+
+Acredito que isso aqui seria modificado depois, mas está escrito produto aonde escolhe. O marketing place. Hinos salvos está apenas escolher e deveria estar tipo produtos salvos. Ou algo assim.
+
+Se fosse possível também poderia ser um campo que poderia ser preenchido, mas ao clicar. Aparecesse os nomes dos produtos salvos em lista para escolher.
+
+O campo de imposto não está disponível.
+
+Após concluir um cálculo, caso eu mude algum parâmetro, ela não atualiza e o botão de calcular novamente não funciona.
+
+---
+
+Áudios / mídias de referência:
+- WhatsApp Ptt 2026-10-31 at 17.17.38
+- WhatsApp Ptt 2026-10-31 at 17.27.29
+- Capturas de tela da calculadora no Fold (produto/marketplace, imposto em uso, taxas, resultado)
+
+Implementado em: c32e266 (fix: adaptar a calculadora ao feedback do cliente no celular)
