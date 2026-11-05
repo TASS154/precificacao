@@ -325,44 +325,18 @@ service cloud.firestore {
         && item.base in ['venda', 'nota'];
     }
 
-    // Valida só os 3 primeiros: unrolar mais estourou o orçamento de avaliação das rules
-    // e passou a negar qualquer catálogo com 3+ presets (permission-denied).
+    // Listas só por tamanho/chaves: unrolar presetValido/tipoImpostoSalvoValido
+    // estourou o orçamento das rules e negava catálogo com 3+ presets.
     function listaPresetsValida(lista) {
       return lista is list
         && lista.size() <= 15
         && lista.size() > 0
-        && presetValido(lista[0])
-        && (lista.size() < 2 || presetValido(lista[1]))
-        && (lista.size() < 3 || presetValido(lista[2]));
-    }
-
-    function tipoImpostoSalvoValido(item) {
-      return item is map
-        && item.keys().hasOnly(['nome', 'aliquota'])
-        && texto(item.nome, 80)
-        && item.aliquota is number
-        && item.aliquota >= 0
-        && item.aliquota < 100;
+        && lista[0] is map
+        && lista[0].keys().hasOnly(['id', 'nome', 'cnpj', 'aliquota', 'base']);
     }
 
     function listaTiposImpostoValida(lista) {
-      return lista is list
-        && lista.size() <= 30
-        && (lista.size() < 1 || tipoImpostoSalvoValido(lista[0]))
-        && (lista.size() < 2 || tipoImpostoSalvoValido(lista[1]))
-        && (lista.size() < 3 || tipoImpostoSalvoValido(lista[2]))
-        && (lista.size() < 4 || tipoImpostoSalvoValido(lista[3]))
-        && (lista.size() < 5 || tipoImpostoSalvoValido(lista[4]))
-        && (lista.size() < 6 || tipoImpostoSalvoValido(lista[5]))
-        && (lista.size() < 7 || tipoImpostoSalvoValido(lista[6]))
-        && (lista.size() < 8 || tipoImpostoSalvoValido(lista[7]))
-        && (lista.size() < 9 || tipoImpostoSalvoValido(lista[8]))
-        && (lista.size() < 10 || tipoImpostoSalvoValido(lista[9]))
-        && (lista.size() < 11 || tipoImpostoSalvoValido(lista[10]))
-        && (lista.size() < 12 || tipoImpostoSalvoValido(lista[11]))
-        && (lista.size() < 13 || tipoImpostoSalvoValido(lista[12]))
-        && (lista.size() < 14 || tipoImpostoSalvoValido(lista[13]))
-        && (lista.size() < 15 || tipoImpostoSalvoValido(lista[14]));
+      return lista is list && lista.size() <= 30;
     }
 
     function preferenciasValidas(item) {
