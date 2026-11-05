@@ -654,16 +654,23 @@ small { color: var(--muted); line-height: 1.35; }
 }
 .menu-bolha {
   display: grid;
-  gap: 10px;
+  gap: 8px;
   padding: 14px 16px;
   border: 1px solid var(--line);
   border-radius: 16px;
   background: var(--card);
 }
+.menu-bolha-topo {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
 .menu-bolha-abrir {
   display: grid;
   gap: 4px;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   padding: 0;
   border: 0;
   background: transparent;
@@ -688,9 +695,10 @@ small { color: var(--muted); line-height: 1.35; }
 .menu-registro-acoes {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 14px;
+  justify-content: flex-end;
+  gap: 8px 12px;
+  flex-shrink: 0;
   padding-top: 2px;
-  border-top: 1px solid var(--line);
 }
 .docs-artigo section {
   display: grid;

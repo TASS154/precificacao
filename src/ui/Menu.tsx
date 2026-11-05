@@ -127,47 +127,49 @@ export function Menu({
               <ul className="menu-registros">
                 {produtos.map((produto) => (
                   <li key={produto.id} className="menu-bolha">
-                    <button
-                      type="button"
-                      className="menu-bolha-abrir"
-                      onClick={() => {
-                        onUsarProduto(produto);
-                        onFechar();
-                      }}
-                    >
-                      <strong>{produto.nome}</strong>
-                      <span>
-                        {formatBRL(produto.custoUnitario)}
-                        {produto.impostoNome ? ` · ${produto.impostoNome}` : ""}
-                      </span>
-                    </button>
-                    <div className="menu-registro-acoes">
+                    <div className="menu-bolha-topo">
                       <button
                         type="button"
-                        className="texto"
+                        className="menu-bolha-abrir"
                         onClick={() => {
-                          onEditarProduto(produto);
+                          onUsarProduto(produto);
                           onFechar();
                         }}
                       >
-                        Editar
+                        <strong>{produto.nome}</strong>
+                        <span>
+                          {formatBRL(produto.custoUnitario)}
+                          {produto.impostoNome ? ` · ${produto.impostoNome}` : ""}
+                        </span>
                       </button>
-                      {confirmar === `produto:${produto.id}` ? (
+                      <div className="menu-registro-acoes">
                         <button
                           type="button"
-                          className="texto perigo"
+                          className="texto"
                           onClick={() => {
-                            onExcluirProduto(produto.id);
-                            setConfirmar(null);
+                            onEditarProduto(produto);
+                            onFechar();
                           }}
                         >
-                          Confirmar exclusão
+                          Editar
                         </button>
-                      ) : (
-                        <button type="button" className="texto" onClick={() => setConfirmar(`produto:${produto.id}`)}>
-                          Excluir
-                        </button>
-                      )}
+                        {confirmar === `produto:${produto.id}` ? (
+                          <button
+                            type="button"
+                            className="texto perigo"
+                            onClick={() => {
+                              onExcluirProduto(produto.id);
+                              setConfirmar(null);
+                            }}
+                          >
+                            Confirmar
+                          </button>
+                        ) : (
+                          <button type="button" className="texto" onClick={() => setConfirmar(`produto:${produto.id}`)}>
+                            Excluir
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </li>
                 ))}
@@ -198,49 +200,51 @@ export function Menu({
               <ul className="menu-registros">
                 {presets.map((preset) => (
                   <li key={preset.id} className="menu-bolha">
-                    <button
-                      type="button"
-                      className="menu-bolha-abrir"
-                      onClick={() => {
-                        onUsarPreset(preset);
-                        onFechar();
-                      }}
-                    >
-                      <strong>
-                        {preset.nome} · {formatPercent(preset.aliquota)}
-                      </strong>
-                      <span>
-                        Base {preset.base === "nota" ? "da nota" : "da venda"}
-                        {preset.cnpj ? ` · CNPJ ${mascaraCnpj(preset.cnpj)}` : ""}
-                      </span>
-                    </button>
-                    <div className="menu-registro-acoes">
+                    <div className="menu-bolha-topo">
                       <button
                         type="button"
-                        className="texto"
+                        className="menu-bolha-abrir"
                         onClick={() => {
-                          onEditarPreset(preset);
+                          onUsarPreset(preset);
                           onFechar();
                         }}
                       >
-                        Editar
+                        <strong>
+                          {preset.nome} · {formatPercent(preset.aliquota)}
+                        </strong>
+                        <span>
+                          Base {preset.base === "nota" ? "da nota" : "da venda"}
+                          {preset.cnpj ? ` · CNPJ ${mascaraCnpj(preset.cnpj)}` : ""}
+                        </span>
                       </button>
-                      {confirmar === `preset:${preset.id}` ? (
+                      <div className="menu-registro-acoes">
                         <button
                           type="button"
-                          className="texto perigo"
+                          className="texto"
                           onClick={() => {
-                            onExcluirPreset(preset.id);
-                            setConfirmar(null);
+                            onEditarPreset(preset);
+                            onFechar();
                           }}
                         >
-                          Confirmar exclusão
+                          Editar
                         </button>
-                      ) : (
-                        <button type="button" className="texto" onClick={() => setConfirmar(`preset:${preset.id}`)}>
-                          Excluir
-                        </button>
-                      )}
+                        {confirmar === `preset:${preset.id}` ? (
+                          <button
+                            type="button"
+                            className="texto perigo"
+                            onClick={() => {
+                              onExcluirPreset(preset.id);
+                              setConfirmar(null);
+                            }}
+                          >
+                            Confirmar
+                          </button>
+                        ) : (
+                          <button type="button" className="texto" onClick={() => setConfirmar(`preset:${preset.id}`)}>
+                            Excluir
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </li>
                 ))}
@@ -256,28 +260,30 @@ export function Menu({
                   <li key={tipo.nome} className="menu-bolha">
                     {editandoTipo === tipo.nome ? (
                       <>
-                        <strong>{tipo.nome}</strong>
-                        <Campo label="Alíquota (%)" value={aliquotaTipo} onChange={setAliquotaTipo} />
-                        <div className="menu-registro-acoes">
-                          <button
-                            type="button"
-                            className="secundario"
-                            onClick={() => {
-                              const aliquota = parseNumero(aliquotaTipo);
-                              if (aliquota == null || aliquota < 0 || aliquota >= 100) return;
-                              onAtualizarTipo({ nome: tipo.nome, aliquota });
-                              setEditandoTipo(null);
-                            }}
-                          >
-                            Salvar
-                          </button>
-                          <button type="button" className="texto" onClick={() => setEditandoTipo(null)}>
-                            Cancelar
-                          </button>
+                        <div className="menu-bolha-topo">
+                          <strong>{tipo.nome}</strong>
+                          <div className="menu-registro-acoes">
+                            <button
+                              type="button"
+                              className="texto"
+                              onClick={() => {
+                                const aliquota = parseNumero(aliquotaTipo);
+                                if (aliquota == null || aliquota < 0 || aliquota >= 100) return;
+                                onAtualizarTipo({ nome: tipo.nome, aliquota });
+                                setEditandoTipo(null);
+                              }}
+                            >
+                              Salvar
+                            </button>
+                            <button type="button" className="texto" onClick={() => setEditandoTipo(null)}>
+                              Cancelar
+                            </button>
+                          </div>
                         </div>
+                        <Campo label="Alíquota (%)" value={aliquotaTipo} onChange={setAliquotaTipo} />
                       </>
                     ) : (
-                      <>
+                      <div className="menu-bolha-topo">
                         <div className="menu-bolha-abrir estatico">
                           <strong>
                             {tipo.nome} · {textoAliquota(tipo.aliquota)}%
@@ -305,7 +311,7 @@ export function Menu({
                                 setConfirmar(null);
                               }}
                             >
-                              Confirmar exclusão
+                              Confirmar
                             </button>
                           ) : (
                             <button type="button" className="texto" onClick={() => setConfirmar(`tipo:${tipo.nome}`)}>
@@ -313,7 +319,7 @@ export function Menu({
                             </button>
                           )}
                         </div>
-                      </>
+                      </div>
                     )}
                   </li>
                 ))}

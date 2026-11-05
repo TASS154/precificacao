@@ -95,24 +95,26 @@ export function Galeria({
         <div className="galeria">
           {produtosFiltrados.map((produto) => (
             <article key={produto.id} className={produto.id === produtoAtualId ? "galeria-card atual" : "galeria-card"}>
-              <button type="button" className="galeria-abrir" onClick={() => onUsarProduto(produto)}>
-                <strong>{produto.nome}</strong>
-                <span className="galeria-preco">{formatBRL(produto.custoUnitario)}</span>
-                <span className="galeria-imposto">{rotuloImposto(produto)}</span>
-              </button>
-              <div className="menu-registro-acoes">
-                <button type="button" className="texto" onClick={() => onEditarProduto(produto)}>
-                  Editar
+              <div className="menu-bolha-topo">
+                <button type="button" className="galeria-abrir" onClick={() => onUsarProduto(produto)}>
+                  <strong>{produto.nome}</strong>
+                  <span className="galeria-preco">{formatBRL(produto.custoUnitario)}</span>
+                  <span className="galeria-imposto">{rotuloImposto(produto)}</span>
                 </button>
-                {confirmar === produto.id ? (
-                  <button type="button" className="texto perigo" onClick={() => onExcluirProduto(produto.id)}>
-                    Confirmar exclusão
+                <div className="menu-registro-acoes">
+                  <button type="button" className="texto" onClick={() => onEditarProduto(produto)}>
+                    Editar
                   </button>
-                ) : (
-                  <button type="button" className="texto" onClick={() => setConfirmar(produto.id)}>
-                    Excluir
-                  </button>
-                )}
+                  {confirmar === produto.id ? (
+                    <button type="button" className="texto perigo" onClick={() => onExcluirProduto(produto.id)}>
+                      Confirmar
+                    </button>
+                  ) : (
+                    <button type="button" className="texto" onClick={() => setConfirmar(produto.id)}>
+                      Excluir
+                    </button>
+                  )}
+                </div>
               </div>
             </article>
           ))}
