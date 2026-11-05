@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { formatBRL, formatPercent } from "../domain/money";
-import { TIPOS_IMPOSTO, textoAliquota } from "../domain/imposto";
-import type { ModoCusto, PresetImposto, Produto } from "../domain/types";
+import { formatBRL, formatPercent, parseNumero } from "../domain/money";
+import { TIPOS_IMPOSTO, mascaraCnpj, textoAliquota } from "../domain/imposto";
+import type { ModoCusto, PresetImposto, Produto, TipoImpostoSalvo } from "../domain/types";
 import type { Aba } from "./Abas";
+import { Campo } from "./Campo";
 import { Tutorial } from "./Tutorial";
 
 type Vista = "inicio" | "tour" | "docs" | "produtos" | "impostos";
@@ -11,6 +12,7 @@ export function Menu({
   aberto,
   produtos,
   presets,
+  tiposSalvos,
   modo,
   custoModo,
   guardarParte,
@@ -21,10 +23,18 @@ export function Menu({
   onFechar,
   onAbrirProdutos,
   onUsarProduto,
+  onEditarProduto,
+  onExcluirProduto,
+  onUsarPreset,
+  onEditarPreset,
+  onExcluirPreset,
+  onAtualizarTipo,
+  onExcluirTipo,
 }: {
   aberto: boolean;
   produtos: Produto[];
   presets: PresetImposto[];
+  tiposSalvos: TipoImpostoSalvo[];
   modo: Aba;
   custoModo: ModoCusto;
   guardarParte: "item" | "item-imposto" | "empresa" | null;
@@ -35,11 +45,25 @@ export function Menu({
   onFechar: () => void;
   onAbrirProdutos: () => void;
   onUsarProduto: (produto: Produto) => void;
+  onEditarProduto: (produto: Produto) => void;
+  onExcluirProduto: (id: string) => void;
+  onUsarPreset: (preset: PresetImposto) => void;
+  onEditarPreset: (preset: PresetImposto) => void;
+  onExcluirPreset: (id: string) => void;
+  onAtualizarTipo: (tipo: TipoImpostoSalvo) => void;
+  onExcluirTipo: (nome: string) => void;
 }) {
   const [vista, setVista] = useState<Vista>("inicio");
+  const [confirmar, setConfirmar] = useState<string | null>(null);
+  const [editandoTipo, setEditandoTipo] = useState<string | null>(null);
+  const [aliquotaTipo, setAliquotaTipo] = useState("");
 
   useEffect(() => {
-    if (aberto) setVista("inicio");
+    if (aberto) {
+      setVista("inicio");
+      setConfirmar(null);
+      setEditandoTipo(null);
+    }
   }, [aberto]);
 
   if (!aberto) return null;
@@ -81,7 +105,11 @@ export function Menu({
             </button>
             <button type="button" className="menu-item" onClick={() => setVista("impostos")}>
               <strong>Impostos salvos</strong>
-              <span>{presets.length ? `${presets.length} empresa(s)/tipo(s)` : "Nenhum imposto na lista"}</span>
+              <span>
+                {presets.length || tiposSalvos.length
+                  ? `${presets.length} empresa(s) · ${tiposSalvos.length} tipo(s) próprio(s)`
+                  : "Nenhum imposto na lista"}
+              </span>
             </button>
             <button type="button" className="menu-item" onClick={() => setVista("docs")}>
               <strong>Como funciona</strong>
@@ -98,7 +126,7 @@ export function Menu({
             {produtos.length ? (
               <ul className="menu-registros">
                 {produtos.map((produto) => (
-                  <li key={produto.id}>
+                  <li key={produto.id} className="menu-registro">
                     <button
                       type="button"
                       className="menu-item"
@@ -113,6 +141,34 @@ export function Menu({
                         {produto.impostoNome ? ` · ${produto.impostoNome}` : ""}
                       </span>
                     </button>
+                    <div className="menu-registro-acoes">
+                      <button
+                        type="button"
+                        className="texto"
+                        onClick={() => {
+                          onEditarProduto(produto);
+                          onFechar();
+                        }}
+                      >
+                        Editar
+                      </button>
+                      {confirmar === `produto:${produto.id}` ? (
+                        <button
+                          type="button"
+                          className="texto perigo"
+                          onClick={() => {
+                            onExcluirProduto(produto.id);
+                            setConfirmar(null);
+                          }}
+                        >
+                          Confirmar exclusão
+                        </button>
+                      ) : (
+                        <button type="button" className="texto" onClick={() => setConfirmar(`produto:${produto.id}`)}>
+                          Excluir
+                        </button>
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -137,6 +193,135 @@ export function Menu({
             <button type="button" className="secundario" onClick={() => setVista("inicio")}>
               Voltar
             </button>
+            <h3>Empresas salvas</h3>
+            {presets.length ? (
+              <ul className="menu-registros">
+                {presets.map((preset) => (
+                  <li key={preset.id} className="menu-registro">
+                    <button
+                      type="button"
+                      className="menu-item"
+                      onClick={() => {
+                        onUsarPreset(preset);
+                        onFechar();
+                      }}
+                    >
+                      <strong>
+                        {preset.nome} · {formatPercent(preset.aliquota)}
+                      </strong>
+                      <span>
+                        Base {preset.base === "nota" ? "da nota" : "da venda"}
+                        {preset.cnpj ? ` · CNPJ ${mascaraCnpj(preset.cnpj)}` : ""}
+                      </span>
+                    </button>
+                    <div className="menu-registro-acoes">
+                      <button
+                        type="button"
+                        className="texto"
+                        onClick={() => {
+                          onEditarPreset(preset);
+                          onFechar();
+                        }}
+                      >
+                        Editar
+                      </button>
+                      {confirmar === `preset:${preset.id}` ? (
+                        <button
+                          type="button"
+                          className="texto perigo"
+                          onClick={() => {
+                            onExcluirPreset(preset.id);
+                            setConfirmar(null);
+                          }}
+                        >
+                          Confirmar exclusão
+                        </button>
+                      ) : (
+                        <button type="button" className="texto" onClick={() => setConfirmar(`preset:${preset.id}`)}>
+                          Excluir
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="nota">Salve um imposto da empresa no + para reutilizar.</p>
+            )}
+
+            <h3>Tipos que você criou</h3>
+            {tiposSalvos.length ? (
+              <ul className="menu-registros">
+                {tiposSalvos.map((tipo) => (
+                  <li key={tipo.nome} className="menu-registro">
+                    {editandoTipo === tipo.nome ? (
+                      <div className="menu-registro-edicao">
+                        <strong>{tipo.nome}</strong>
+                        <Campo label="Alíquota (%)" value={aliquotaTipo} onChange={setAliquotaTipo} />
+                        <div className="menu-registro-acoes">
+                          <button
+                            type="button"
+                            className="secundario"
+                            onClick={() => {
+                              const aliquota = parseNumero(aliquotaTipo);
+                              if (aliquota == null || aliquota < 0 || aliquota >= 100) return;
+                              onAtualizarTipo({ nome: tipo.nome, aliquota });
+                              setEditandoTipo(null);
+                            }}
+                          >
+                            Salvar
+                          </button>
+                          <button type="button" className="texto" onClick={() => setEditandoTipo(null)}>
+                            Cancelar
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="menu-registro-texto">
+                          <strong>
+                            {tipo.nome} · {textoAliquota(tipo.aliquota)}%
+                          </strong>
+                          <span>Aparece no menu de tipo de imposto.</span>
+                        </div>
+                        <div className="menu-registro-acoes">
+                          <button
+                            type="button"
+                            className="texto"
+                            onClick={() => {
+                              setEditandoTipo(tipo.nome);
+                              setAliquotaTipo(textoAliquota(tipo.aliquota));
+                              setConfirmar(null);
+                            }}
+                          >
+                            Editar
+                          </button>
+                          {confirmar === `tipo:${tipo.nome}` ? (
+                            <button
+                              type="button"
+                              className="texto perigo"
+                              onClick={() => {
+                                onExcluirTipo(tipo.nome);
+                                setConfirmar(null);
+                              }}
+                            >
+                              Confirmar exclusão
+                            </button>
+                          ) : (
+                            <button type="button" className="texto" onClick={() => setConfirmar(`tipo:${tipo.nome}`)}>
+                              Excluir
+                            </button>
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="nota">Crie um tipo em “Outro” ou um imposto extra para aparecer aqui.</p>
+            )}
+
             <h3>Tipos com alíquota sugerida</h3>
             <ul className="menu-registros">
               {TIPOS_IMPOSTO.map((tipo) => (
@@ -148,24 +333,6 @@ export function Menu({
                 </li>
               ))}
             </ul>
-            <h3>Empresas salvas</h3>
-            {presets.length ? (
-              <ul className="menu-registros">
-                {presets.map((preset) => (
-                  <li key={preset.id} className="menu-registro-texto">
-                    <strong>
-                      {preset.nome} · {formatPercent(preset.aliquota)}
-                    </strong>
-                    <span>
-                      Base {preset.base === "nota" ? "da nota" : "da venda"}
-                      {preset.cnpj ? ` · CNPJ ${preset.cnpj}` : ""}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="nota">Salve um imposto da empresa no + para reutilizar.</p>
-            )}
           </div>
         ) : null}
 
@@ -215,7 +382,7 @@ function Documentacao() {
         </p>
         <p>
           No formulário da conta você ajusta o tipo e a alíquota usados neste cálculo. No botão <strong>+</strong> você separa Item,
-          Imposto do item e Imposto da empresa.
+          Imposto do item e Imposto da empresa. No menu dá para editar ou excluir produtos e impostos salvos.
         </p>
       </section>
       <section>

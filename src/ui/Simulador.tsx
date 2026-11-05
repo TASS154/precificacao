@@ -216,7 +216,13 @@ export function Simulador({
               <Campo
                 label="Alíquota (%)"
                 value={formulario.impostoAliquota}
-                onChange={(impostoAliquota) => patch({ impostoAliquota })}
+                onChange={(impostoAliquota) => {
+                  patch({ impostoAliquota });
+                  const aliquota = Number(String(impostoAliquota).trim().replace(/\./g, "").replace(",", "."));
+                  if (formulario.impostoNome.trim() && Number.isFinite(aliquota) && aliquota >= 0 && aliquota < 100) {
+                    onRegistrarTipo?.({ nome: formulario.impostoNome, aliquota });
+                  }
+                }}
               />
               <label className="campo">
                 <span className="rotulo">Base</span>

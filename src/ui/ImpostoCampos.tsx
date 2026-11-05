@@ -39,9 +39,9 @@ export function TipoImposto({
       onChange("");
       return;
     }
-    const sugerida = aliquotaDoTipo(limpo, tiposSalvos) ?? 0;
-    onChange(limpo, sugerida);
-    onRegistrar?.({ nome: limpo, aliquota: sugerida });
+    const sugerida = aliquotaDoTipo(limpo, tiposSalvos);
+    onChange(limpo, sugerida ?? undefined);
+    if (sugerida != null) onRegistrar?.({ nome: limpo, aliquota: sugerida });
     setOutro(false);
   }
 
@@ -94,6 +94,7 @@ export function ImpostoEmpresa({
   onAliquota,
   onRegistrarTipo,
   onSalvarLista,
+  onExcluirLista,
 }: {
   valor: ImpostoEdicao;
   aliquota: string;
@@ -103,6 +104,7 @@ export function ImpostoEmpresa({
   onAliquota: (aliquota: string) => void;
   onRegistrarTipo?: (tipo: TipoImpostoSalvo) => void;
   onSalvarLista?: () => void;
+  onExcluirLista?: () => void;
 }) {
   return (
     <>
@@ -145,7 +147,17 @@ export function ImpostoEmpresa({
       />
       <Campo label="CNPJ" value={mascaraCnpj(valor.cnpj)} onChange={(cnpj) => onChange({ cnpj: digitosCnpj(cnpj) })} inputMode="numeric" />
       <div className="dupla">
-        <Campo label="Alíquota da empresa (%)" value={aliquota} onChange={onAliquota} />
+        <Campo
+          label="Alíquota da empresa (%)"
+          value={aliquota}
+          onChange={(texto) => {
+            onAliquota(texto);
+            const numero = Number(String(texto).trim().replace(/\./g, "").replace(",", "."));
+            if (valor.nome.trim() && Number.isFinite(numero) && numero >= 0 && numero < 100) {
+              onRegistrarTipo?.({ nome: valor.nome, aliquota: numero });
+            }
+          }}
+        />
         <label className="campo">
           <span className="rotulo">Base tributável</span>
           <select value={valor.base} onChange={(evento) => onChange({ base: evento.target.value as BaseTributavel })}>
@@ -154,10 +166,19 @@ export function ImpostoEmpresa({
           </select>
         </label>
       </div>
-      {onSalvarLista ? (
-        <button type="button" className="secundario" onClick={onSalvarLista}>
-          Salvar na lista
-        </button>
+      {onSalvarLista || onExcluirLista ? (
+        <div className="linha-acoes">
+          {onSalvarLista ? (
+            <button type="button" className="secundario" onClick={onSalvarLista}>
+              Salvar na lista
+            </button>
+          ) : null}
+          {onExcluirLista && valor.presetId ? (
+            <button type="button" className="texto perigo" onClick={onExcluirLista}>
+              Excluir da lista
+            </button>
+          ) : null}
+        </div>
       ) : null}
     </>
   );
@@ -199,7 +220,17 @@ export function ImpostoItem({
           if (sugerida != null) onAliquota(textoAliquota(sugerida));
         }}
       />
-      <Campo label="Alíquota deste item (%)" value={aliquota} onChange={onAliquota} />
+      <Campo
+        label="Alíquota deste item (%)"
+        value={aliquota}
+        onChange={(texto) => {
+          onAliquota(texto);
+          const numero = Number(String(texto).trim().replace(/\./g, "").replace(",", "."));
+          if (valor.nome.trim() && Number.isFinite(numero) && numero >= 0 && numero < 100) {
+            onRegistrarTipo?.({ nome: valor.nome, aliquota: numero });
+          }
+        }}
+      />
       {valor.base === "nota" && notaNaTemu ? <p className="nota">Na Temu, use a nota das regras da plataforma.</p> : null}
       {valor.base === "nota" && !notaNaTemu ? (
         <Campo label="Valor da nota fiscal" value={valor.valorNota} onChange={(valorNota) => onChange({ valorNota })} />

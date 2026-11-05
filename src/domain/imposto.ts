@@ -64,6 +64,16 @@ export function incluirTipoImposto(lista: TipoImpostoSalvo[], tipo: TipoImpostoS
   return copia;
 }
 
+export function excluirTipoImposto(lista: TipoImpostoSalvo[], nome: string): TipoImpostoSalvo[] {
+  const chave = nome.trim().toLocaleLowerCase("pt-BR");
+  if (!chave) return lista;
+  return lista.filter((item) => item.nome.trim().toLocaleLowerCase("pt-BR") !== chave);
+}
+
+export function excluirPreset(lista: PresetImposto[], id: string): PresetImposto[] {
+  return lista.filter((item) => item.id !== id);
+}
+
 export function textoAliquota(valor: number): string {
   return String(valor).replace(".", ",");
 }

@@ -178,6 +178,7 @@ export function GuardarProduto({
   onRegistrarTipo,
   onGuardar,
   onSalvarLista,
+  onExcluirPreset,
 }: {
   inicial: { nome: string; custo: string; imposto: ImpostoEdicao };
   presets: PresetImposto[];
@@ -188,6 +189,7 @@ export function GuardarProduto({
   onRegistrarTipo: (tipo: TipoImpostoSalvo) => void;
   onGuardar: (dados: { nome: string; custo: number; imposto: ImpostoEdicao; tipoEmpresa: string; aliquotaEmpresa: string }) => void;
   onSalvarLista: (imposto: ImpostoEdicao) => string | null;
+  onExcluirPreset?: (id: string) => void;
 }) {
   const [nome, setNome] = useState(inicial.nome);
   const [custo, setCusto] = useState(inicial.custo);
@@ -313,6 +315,14 @@ export function GuardarProduto({
               const id = onSalvarLista({ ...empresa, aliquota: aliquotaEmpresa });
               if (id) setEmpresa((atual) => ({ ...atual, presetId: id }));
             }}
+            onExcluirLista={
+              empresa.presetId
+                ? () => {
+                    onExcluirPreset?.(empresa.presetId!);
+                    setEmpresa((atual) => ({ ...atual, presetId: null }));
+                  }
+                : undefined
+            }
           />
         ) : null}
       </div>

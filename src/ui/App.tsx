@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from "react";
+import { preferenciasPadrao } from "../domain/defaults";
 import {
   aplicarImpostoNoProduto,
   digitosCnpj,
+  excluirPreset,
+  excluirTipoImposto,
   extrasNumericos,
   formularioDoProduto,
   impostoDaEdicao,
   incluirTipoImposto,
   preferenciaDoImposto,
+  textoAliquota,
   type ImpostoEdicao,
 } from "../domain/imposto";
 import type { BancoLocal, Cotacao, Formulario, ModoCusto, Preferencias, PresetImposto, Produto, SimulacaoSalva, TipoImpostoSalvo } from "../domain/types";
@@ -229,6 +233,84 @@ export function App() {
     }));
   }
 
+  function excluirProduto(id: string) {
+    setBanco((atual) => ({
+      ...atual,
+      produtos: atual.produtos.filter((item) => item.id !== id),
+      formulario:
+        atual.formulario.produtoId === id
+          ? { ...atual.formulario, produtoId: null, custoOrigem: null }
+          : atual.formulario,
+    }));
+    setAvisoSalvo("Produto excluído.");
+  }
+
+  function editarProduto(produto: Produto) {
+    setRascunho(rascunhoDoProduto(produto));
+    setAba("custo");
+    setGaleriaAberta(false);
+    setMenuAberto(false);
+  }
+
+  function usarPreset(preset: PresetImposto) {
+    patchForm((form) => ({
+      ...form,
+      impostoPresetId: preset.id,
+      impostoNome: preset.nome,
+      impostoCnpj: preset.cnpj,
+      impostoAliquota: textoAliquota(preset.aliquota),
+      impostoBase: preset.base,
+    }));
+  }
+
+  function editarPreset(preset: PresetImposto) {
+    setGuardarInicial({
+      nome: banco.formulario.nomeProduto,
+      custo: banco.formulario.custoUnitario,
+      imposto: {
+        presetId: preset.id,
+        nome: preset.nome,
+        cnpj: preset.cnpj,
+        aliquota: textoAliquota(preset.aliquota),
+        base: preset.base,
+        valorNota: "",
+        extras: [],
+      },
+    });
+    setParteTour("empresa");
+    tourGuardarRef.current = false;
+    setTourGuardar(false);
+    setGuardarAberto(true);
+    setMenuAberto(false);
+  }
+
+  function removerPreset(id: string) {
+    setBanco((atual) => {
+      const restantes = excluirPreset(atual.preferencias.presetsImposto, id);
+      const presets = restantes.length ? restantes : preferenciasPadrao().presetsImposto;
+      return {
+        ...atual,
+        preferencias: { ...atual.preferencias, presetsImposto: presets },
+        formulario:
+          atual.formulario.impostoPresetId === id
+            ? { ...atual.formulario, impostoPresetId: null }
+            : atual.formulario,
+      };
+    });
+    setAvisoSalvo(banco.preferencias.presetsImposto.length <= 1 ? "Mantido o imposto padrão." : "Imposto excluído da lista.");
+  }
+
+  function removerTipo(nome: string) {
+    setBanco((atual) => ({
+      ...atual,
+      preferencias: {
+        ...atual.preferencias,
+        tiposImposto: excluirTipoImposto(atual.preferencias.tiposImposto, nome),
+      },
+    }));
+    setAvisoSalvo("Tipo de imposto excluído.");
+  }
+
   function abrirGuardar() {
     const previa = previaDoRascunho(rascunho);
     setGuardarInicial({
@@ -379,18 +461,8 @@ export function App() {
             if (aba === "custo") setAba("ideal");
             setGaleriaAberta(false);
           }}
-          onEditarProduto={(produto) => {
-            setRascunho(rascunhoDoProduto(produto));
-            setAba("custo");
-            setGaleriaAberta(false);
-          }}
-          onExcluirProduto={(id) => {
-            setBanco((atual) => ({
-              ...atual,
-              produtos: atual.produtos.filter((item) => item.id !== id),
-              formulario: atual.formulario.produtoId === id ? { ...atual.formulario, produtoId: null, custoOrigem: null } : atual.formulario,
-            }));
-          }}
+          onEditarProduto={editarProduto}
+          onExcluirProduto={excluirProduto}
           onAbrirSimulacao={(simulacao) => {
             setBanco((atual) => ({ ...atual, formulario: formularioCompleto(structuredClone(simulacao.formulario)) }));
             setAba(simulacao.calculadora);
@@ -415,6 +487,7 @@ export function App() {
           aberto={menuAberto}
           produtos={banco.produtos}
           presets={banco.preferencias.presetsImposto}
+          tiposSalvos={banco.preferencias.tiposImposto}
           modo={visivel}
           custoModo={rascunho.modo}
           guardarParte={parteTour}
@@ -428,6 +501,13 @@ export function App() {
             usarProduto(produto);
             if (aba === "custo") setAba("ideal");
           }}
+          onEditarProduto={editarProduto}
+          onExcluirProduto={excluirProduto}
+          onUsarPreset={usarPreset}
+          onEditarPreset={editarPreset}
+          onExcluirPreset={removerPreset}
+          onAtualizarTipo={registrarTipo}
+          onExcluirTipo={removerTipo}
         />
       ) : null}
 
@@ -447,6 +527,7 @@ export function App() {
           onRegistrarTipo={registrarTipo}
           onGuardar={guardar}
           onSalvarLista={salvarLista}
+          onExcluirPreset={removerPreset}
         />
       ) : null}
     </div>

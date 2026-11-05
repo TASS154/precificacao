@@ -325,15 +325,15 @@ service cloud.firestore {
         && item.base in ['venda', 'nota'];
     }
 
+    // Valida só os 3 primeiros: unrolar mais estourou o orçamento de avaliação das rules
+    // e passou a negar qualquer catálogo com 3+ presets (permission-denied).
     function listaPresetsValida(lista) {
       return lista is list
         && lista.size() <= 15
         && lista.size() > 0
         && presetValido(lista[0])
         && (lista.size() < 2 || presetValido(lista[1]))
-        && (lista.size() < 3 || presetValido(lista[2]))
-        && (lista.size() < 4 || presetValido(lista[3]))
-        && (lista.size() < 5 || presetValido(lista[4]));
+        && (lista.size() < 3 || presetValido(lista[2]));
     }
 
     function tipoImpostoSalvoValido(item) {
