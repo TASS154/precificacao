@@ -100,7 +100,7 @@ export function Galeria({
                 <span className="galeria-preco">{formatBRL(produto.custoUnitario)}</span>
                 <span className="galeria-imposto">{rotuloImposto(produto)}</span>
               </button>
-              <div className="linha-acoes">
+              <div className="menu-registro-acoes">
                 <button type="button" className="texto" onClick={() => onEditarProduto(produto)}>
                   Editar
                 </button>

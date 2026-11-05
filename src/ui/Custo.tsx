@@ -178,23 +178,27 @@ export function Custo({
         </div>
       </section>
 
-        <button type="button" className="primario" data-tour="calcular" onClick={calcularCusto}>
-          Calcular custo
-        </button>
+        {!estreito ? (
+          <button type="button" className="primario" data-tour="calcular" onClick={calcularCusto}>
+            Calcular custo
+          </button>
+        ) : null}
         {aviso && !folhaAberta ? <p className="nota">{aviso}</p> : null}
       </div>
       {onGuardar ? <GuardarFixo onGuardar={onGuardar} /> : null}
       </div>
 
-      {estreito && calculado && previa.ok ? (
+      {estreito ? (
         <div className="bolhas-resultado" style={folhaAberta ? { bottom: `calc(${alturaFolha}dvh + 10px)` } : undefined}>
-          <button type="button" className="bolha-metrica principal" onClick={() => setFolhaAberta(true)}>
-            <span>Custo unitário</span>
-            <strong>{formatBRL(previa.unitario)}</strong>
-          </button>
-          <button type="button" className="bolha-metrica" onClick={() => setFolhaAberta(true)}>
-            <span>Com perda</span>
-            <strong>{formatBRL(previa.ajustado)}</strong>
+          {calculado && previa.ok ? (
+            <button type="button" className="bolha-metrica principal" onClick={() => setFolhaAberta(true)}>
+              <span>Custo unitário</span>
+              <strong>{formatBRL(previa.unitario)}</strong>
+            </button>
+          ) : null}
+          <button type="button" className="bolha-metrica acao" data-tour="calcular" onClick={calcularCusto}>
+            <span>Calcular</span>
+            <strong>Custo</strong>
           </button>
         </div>
       ) : null}

@@ -282,22 +282,26 @@ export function Simulador({
 
         <Despesas formulario={formulario} onChange={onChange} aberto={despesasAbertas} onAberto={setDespesasAbertas} />
 
-        <button type="button" className="primario" data-tour="calcular" onClick={executar}>
-          {modo === "ideal" ? "Calcular preço" : "Calcular lucro"}
-        </button>
+        {!estreito ? (
+          <button type="button" className="primario" data-tour="calcular" onClick={executar}>
+            {modo === "ideal" ? "Calcular preço" : "Calcular lucro"}
+          </button>
+        ) : null}
       </div>
       {onGuardar ? <GuardarFixo onGuardar={onGuardar} /> : null}
       </div>
 
-      {estreito && bolhas ? (
+      {estreito ? (
         <div className="bolhas-resultado" style={folhaAberta ? { bottom: `calc(${alturaFolha}dvh + 10px)` } : undefined}>
-          <button type="button" className="bolha-metrica principal" onClick={() => setFolhaAberta(true)}>
-            <span>{bolhas.principal.rotulo}</span>
-            <strong>{bolhas.principal.valor}</strong>
-          </button>
-          <button type="button" className="bolha-metrica" onClick={() => setFolhaAberta(true)}>
-            <span>{bolhas.secundaria.rotulo}</span>
-            <strong>{bolhas.secundaria.valor}</strong>
+          {bolhas ? (
+            <button type="button" className="bolha-metrica principal" onClick={() => setFolhaAberta(true)}>
+              <span>{bolhas.principal.rotulo}</span>
+              <strong>{bolhas.principal.valor}</strong>
+            </button>
+          ) : null}
+          <button type="button" className="bolha-metrica acao" data-tour="calcular" onClick={executar}>
+            <span>Calcular</span>
+            <strong>{modo === "ideal" ? "Preço" : "Lucro"}</strong>
           </button>
         </div>
       ) : null}

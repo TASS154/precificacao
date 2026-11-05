@@ -126,10 +126,10 @@ export function Menu({
             {produtos.length ? (
               <ul className="menu-registros">
                 {produtos.map((produto) => (
-                  <li key={produto.id} className="menu-registro">
+                  <li key={produto.id} className="menu-bolha">
                     <button
                       type="button"
-                      className="menu-item"
+                      className="menu-bolha-abrir"
                       onClick={() => {
                         onUsarProduto(produto);
                         onFechar();
@@ -197,10 +197,10 @@ export function Menu({
             {presets.length ? (
               <ul className="menu-registros">
                 {presets.map((preset) => (
-                  <li key={preset.id} className="menu-registro">
+                  <li key={preset.id} className="menu-bolha">
                     <button
                       type="button"
-                      className="menu-item"
+                      className="menu-bolha-abrir"
                       onClick={() => {
                         onUsarPreset(preset);
                         onFechar();
@@ -253,9 +253,9 @@ export function Menu({
             {tiposSalvos.length ? (
               <ul className="menu-registros">
                 {tiposSalvos.map((tipo) => (
-                  <li key={tipo.nome} className="menu-registro">
+                  <li key={tipo.nome} className="menu-bolha">
                     {editandoTipo === tipo.nome ? (
-                      <div className="menu-registro-edicao">
+                      <>
                         <strong>{tipo.nome}</strong>
                         <Campo label="Alíquota (%)" value={aliquotaTipo} onChange={setAliquotaTipo} />
                         <div className="menu-registro-acoes">
@@ -275,10 +275,10 @@ export function Menu({
                             Cancelar
                           </button>
                         </div>
-                      </div>
+                      </>
                     ) : (
                       <>
-                        <div className="menu-registro-texto">
+                        <div className="menu-bolha-abrir estatico">
                           <strong>
                             {tipo.nome} · {textoAliquota(tipo.aliquota)}%
                           </strong>
