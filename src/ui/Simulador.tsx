@@ -38,7 +38,6 @@ export function Simulador({
   onUsarProduto,
   onGuardar,
   tiposSalvos = [],
-  onRegistrarTipo,
   tourAlvo = null,
 }: {
   modo: "ideal" | "lucro";
@@ -54,7 +53,6 @@ export function Simulador({
   onUsarProduto: (produto: Produto) => void;
   onGuardar?: () => void;
   tiposSalvos?: TipoImpostoSalvo[];
-  onRegistrarTipo?: (tipo: TipoImpostoSalvo) => void;
   tourAlvo?: string | null;
 }) {
   const [painel, setPainel] = useState<Painel>({ tipo: "vazio" });
@@ -198,12 +196,11 @@ export function Simulador({
             <Campo label="Quantidade do kit" value={formulario.quantidade} onChange={(quantidade) => patch({ quantidade })} inputMode="numeric" />
           </div>
           <Campo tour="embalagem" label="Embalagem extra do kit" value={formulario.embalagemKit} onChange={(embalagemKit) => patch({ embalagemKit })} />
-          {custoDiferente ? <p className="nota">Custo só nesta conta.</p> : null}
+          {custoDiferente ? <p className="nota">Hipótese só nesta conta — o produto salvo não muda.</p> : null}
           <div data-tour="imposto">
             <TipoImposto
               nome={formulario.impostoNome}
               tiposSalvos={tiposSalvos}
-              onRegistrar={onRegistrarTipo}
               onChange={(impostoNome, sugerida) =>
                 patch({
                   impostoNome,
@@ -213,17 +210,7 @@ export function Simulador({
               }
             />
             <div className="dupla">
-              <Campo
-                label="Alíquota (%)"
-                value={formulario.impostoAliquota}
-                onChange={(impostoAliquota) => {
-                  patch({ impostoAliquota });
-                  const aliquota = Number(String(impostoAliquota).trim().replace(/\./g, "").replace(",", "."));
-                  if (formulario.impostoNome.trim() && Number.isFinite(aliquota) && aliquota >= 0 && aliquota < 100) {
-                    onRegistrarTipo?.({ nome: formulario.impostoNome, aliquota });
-                  }
-                }}
-              />
+              <Campo label="Alíquota (%)" value={formulario.impostoAliquota} onChange={(impostoAliquota) => patch({ impostoAliquota })} />
               <label className="campo">
                 <span className="rotulo">Base</span>
                 <select
@@ -236,7 +223,7 @@ export function Simulador({
               </label>
             </div>
           </div>
-          {impostoDiverge(formulario, produtoAtual) ? <p className="nota">Imposto só nesta conta.</p> : null}
+          {impostoDiverge(formulario, produtoAtual) ? <p className="nota">Hipótese só nesta conta — o imposto salvo não muda.</p> : null}
         </section>
 
         <Regras formulario={formulario} onChange={onChange} aberto={taxasAbertas} onAberto={setTaxasAbertas} />

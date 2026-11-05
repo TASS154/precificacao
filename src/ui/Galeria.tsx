@@ -177,7 +177,6 @@ export function GuardarProduto({
   notaNaTemu,
   partePedido = null,
   onFechar,
-  onRegistrarTipo,
   onGuardar,
   onSalvarLista,
   onExcluirPreset,
@@ -188,7 +187,6 @@ export function GuardarProduto({
   notaNaTemu: boolean;
   partePedido?: "item" | "item-imposto" | "empresa" | null;
   onFechar: () => void;
-  onRegistrarTipo: (tipo: TipoImpostoSalvo) => void;
   onGuardar: (dados: { nome: string; custo: number; imposto: ImpostoEdicao; tipoEmpresa: string; aliquotaEmpresa: string }) => void;
   onSalvarLista: (imposto: ImpostoEdicao) => string | null;
   onExcluirPreset?: (id: string) => void;
@@ -300,7 +298,6 @@ export function GuardarProduto({
               setItem((atual) => ({ ...atual, nome: tipo, presetId: null }));
               if (sugerida != null) setAliquotaItem(String(sugerida).replace(".", ","));
             }}
-            onRegistrarTipo={onRegistrarTipo}
             onChange={(parcial) => setItem((atual) => ({ ...atual, ...parcial }))}
           />
         ) : null}
@@ -311,7 +308,6 @@ export function GuardarProduto({
             presets={presets}
             tiposSalvos={tiposSalvos}
             onAliquota={setAliquotaEmpresa}
-            onRegistrarTipo={onRegistrarTipo}
             onChange={(parcial) => setEmpresa((atual) => ({ ...atual, ...parcial }))}
             onSalvarLista={() => {
               const id = onSalvarLista({ ...empresa, aliquota: aliquotaEmpresa });

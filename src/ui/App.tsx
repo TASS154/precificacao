@@ -145,21 +145,23 @@ export function App() {
 
   function salvarProduto(produto: Produto) {
     setBanco((atual) => {
-      const gravado = presetDaEdicao(impostoDaEdicao(atual.formulario), atual.preferencias);
-      const completo = gravado
-        ? aplicarImpostoNoProduto(produto, {
-            presetId: produto.impostoPresetId ?? gravado.preset.id,
-            nome: produto.impostoNome ?? gravado.preset.nome,
-            cnpj: produto.impostoCnpj ?? gravado.preset.cnpj,
-            aliquota: produto.impostoAliquota ?? gravado.preset.aliquota,
-            base: produto.impostoBase ?? gravado.preset.base,
-            valorNota: produto.valorNota ?? parseNumero(atual.formulario.valorNota),
-            extras: produto.impostosExtras ?? extrasNumericos(atual.formulario.impostosExtras, parseNumero) ?? [],
-          })
-        : produto;
+      const edicao = impostoDaEdicao(atual.formulario);
+      const aliquota = parseNumero(edicao.aliquota);
+      const extras = extrasNumericos(edicao.extras, parseNumero);
+      const completo =
+        produto.impostoAliquota != null || !edicao.nome.trim() || aliquota == null || extras == null
+          ? produto
+          : aplicarImpostoNoProduto(produto, {
+              presetId: edicao.presetId,
+              nome: edicao.nome,
+              cnpj: edicao.cnpj,
+              aliquota,
+              base: edicao.base,
+              valorNota: edicao.base === "nota" ? parseNumero(edicao.valorNota) : null,
+              extras,
+            });
       return {
         ...atual,
-        preferencias: gravado?.preferencias ?? atual.preferencias,
         produtos: atual.produtos.some((item) => item.id === completo.id)
           ? atual.produtos.map((item) => (item.id === completo.id ? completo : item))
           : [completo, ...atual.produtos],
@@ -443,7 +445,6 @@ export function App() {
               }}
               onGuardar={galeriaAberta || guardarAberto ? undefined : abrirGuardar}
               tiposSalvos={banco.preferencias.tiposImposto}
-              onRegistrarTipo={registrarTipo}
               tourAlvo={tourAlvo}
             />
           )}
@@ -524,7 +525,6 @@ export function App() {
             setParteTour(null);
             setGuardarAberto(false);
           }}
-          onRegistrarTipo={registrarTipo}
           onGuardar={guardar}
           onSalvarLista={salvarLista}
           onExcluirPreset={removerPreset}
