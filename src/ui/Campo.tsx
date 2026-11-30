@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { LIMITES } from "../domain/limites";
 import { parseNumero } from "../domain/money";
 
 export function Campo({
@@ -11,6 +12,7 @@ export function Campo({
   inputMode = "decimal",
   hero = false,
   tour,
+  maxLength,
 }: {
   label: string;
   value: string;
@@ -21,14 +23,17 @@ export function Campo({
   inputMode?: "decimal" | "numeric" | "text";
   hero?: boolean;
   tour?: string;
+  /** Padrão: 20 para números. Campos de texto informam o limite das regras. */
+  maxLength?: number;
 }) {
+  const limite = maxLength ?? (inputMode === "text" ? undefined : LIMITES.valorCurto);
   return (
     <label className={hero ? "campo hero" : "campo"} data-tour={tour}>
       <span className="rotulo">
         {label}
         {marca ? <em>{marca}</em> : null}
       </span>
-      <input inputMode={inputMode} value={value} onChange={(evento) => onChange(evento.target.value)} onBlur={onBlur} />
+      <input inputMode={inputMode} value={value} maxLength={limite} onChange={(evento) => onChange(evento.target.value)} onBlur={onBlur} />
       {hint ? <small>{hint}</small> : null}
     </label>
   );
@@ -64,6 +69,7 @@ export function CampoNumero({
       <input
         inputMode="decimal"
         value={texto}
+        maxLength={LIMITES.valorCurto}
         onFocus={() => {
           foco.current = true;
         }}

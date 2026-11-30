@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { FONTES } from "../domain/defaults";
 import { calcularPrecoIdeal, cotar } from "../domain/engine";
 import { impostoDiverge, textoAliquota } from "../domain/imposto";
+import { LIMITES } from "../domain/limites";
 import { formatBRL } from "../domain/money";
 import { MARKETPLACES } from "../domain/types";
 import type { Cotacao, Despesa, Formulario, Meta, Produto, ResultadoIdeal, TipoImpostoSalvo } from "../domain/types";
@@ -770,8 +771,10 @@ function Despesas({
   function definir(despesas: Despesa[]) {
     onChange((atual) => ({ ...atual, despesas }));
   }
+  const cheio = formulario.despesas.length >= LIMITES.despesas;
   function adicionar(parcial: Partial<Despesa>) {
     onAberto(true);
+    if (cheio) return;
     definir([
       ...formulario.despesas,
       {
@@ -797,19 +800,20 @@ function Despesas({
           </span>
         </summary>
         <div className="linha-acoes">
-          <button type="button" className="secundario" onClick={() => adicionar({ nome: "Ads", tipo: "percentual", base: "preco_efetivo" })}>
+          <button type="button" className="secundario" disabled={cheio} onClick={() => adicionar({ nome: "Ads", tipo: "percentual", base: "preco_efetivo" })}>
             Ads
           </button>
-          <button type="button" className="secundario" onClick={() => adicionar({ nome: "Afiliados", tipo: "percentual", base: "preco_efetivo" })}>
+          <button type="button" className="secundario" disabled={cheio} onClick={() => adicionar({ nome: "Afiliados", tipo: "percentual", base: "preco_efetivo" })}>
             Afiliados
           </button>
-          <button type="button" className="secundario" onClick={() => adicionar({ nome: "Gestor", tipo: "percentual", base: "preco_efetivo" })}>
+          <button type="button" className="secundario" disabled={cheio} onClick={() => adicionar({ nome: "Gestor", tipo: "percentual", base: "preco_efetivo" })}>
             Gestor
           </button>
-          <button type="button" className="secundario" onClick={() => adicionar({ nome: "Antecipação", tipo: "percentual", base: "repasse", noRepasse: true })}>
+          <button type="button" className="secundario" disabled={cheio} onClick={() => adicionar({ nome: "Antecipação", tipo: "percentual", base: "repasse", noRepasse: true })}>
             Antecipação
           </button>
         </div>
+        {cheio ? <p className="limite-aviso">Limite de {LIMITES.despesas} despesas.</p> : null}
         {formulario.despesas.map((despesa) => (
           <div className="despesa" key={despesa.id}>
             <div className="dupla">
@@ -817,6 +821,7 @@ function Despesas({
                 <span className="rotulo">Nome</span>
                 <input
                   value={despesa.nome}
+                  maxLength={LIMITES.nomeDespesa}
                   onChange={(evento) => definir(formulario.despesas.map((item) => (item.id === despesa.id ? { ...item, nome: evento.target.value } : item)))}
                 />
               </label>

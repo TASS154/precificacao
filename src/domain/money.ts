@@ -26,7 +26,14 @@ export function formatPercent(value: number): string {
 export function parseNumero(raw: string): number | null {
   const texto = raw.trim().replace(/\s/g, "").replace(/^R\$/i, "");
   if (!texto) return null;
-  const normalizado = texto.includes(",") ? texto.replace(/\./g, "").replace(",", ".") : texto;
+  // Padrão brasileiro: com vírgula, os pontos são milhar ("1.234,56").
+  // Sem vírgula, ponto seguido de exatamente 3 dígitos é milhar ("1.500",
+  // "1.234.567"); com 1 ou 2 dígitos é decimal ("12.5", "9.99").
+  const normalizado = texto.includes(",")
+    ? texto.replace(/\./g, "").replace(",", ".")
+    : /^-?[1-9]\d{0,2}(\.\d{3})+$/.test(texto)
+      ? texto.replace(/\./g, "")
+      : texto;
   const valor = Number(normalizado);
   return Number.isFinite(valor) ? valor : null;
 }

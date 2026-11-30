@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { MARKETPLACES } from "../domain/types";
 import { cnpjCompleto, mascaraCnpj, type ImpostoEdicao } from "../domain/imposto";
+import { LIMITES } from "../domain/limites";
 import { formatBRL, formatPercent, parseNumero } from "../domain/money";
 import type { PresetImposto, Produto, SimulacaoSalva, TipoImpostoSalvo } from "../domain/types";
 import { Campo } from "./Campo";
@@ -282,7 +283,7 @@ export function GuardarProduto({
       <div className="painel-troca" key={parte} data-tour={`guardar-${parte}`}>
         {parte === "item" ? (
           <>
-            <Campo label="Nome do produto" value={nome} onChange={setNome} inputMode="text" />
+            <Campo label="Nome do produto" value={nome} onChange={setNome} inputMode="text" maxLength={LIMITES.nomeProduto} />
             <Campo label="Custo" value={custo} onChange={setCusto} />
           </>
         ) : null}

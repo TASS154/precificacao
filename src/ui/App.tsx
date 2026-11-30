@@ -15,7 +15,9 @@ import {
 } from "../domain/imposto";
 import type { BancoLocal, Cotacao, Formulario, ModoCusto, Preferencias, PresetImposto, Produto, SimulacaoSalva, TipoImpostoSalvo } from "../domain/types";
 import { parseNumero } from "../domain/money";
-import { carregarNuvem, salvarNuvem } from "../nuvem";
+import { resumoDaCotacao, resumoValido } from "../domain/limites";
+import { mesclarBancos } from "../domain/mescla";
+import { carregarNuvem, salvarNuvem, textoIgnorados } from "../nuvem";
 import { carregarBanco, formularioCompleto, persistirBanco } from "../storage";
 import { visitanteLocal } from "../visitante";
 import { type Aba } from "./Abas";
@@ -44,32 +46,62 @@ export function App() {
   const [galeriaAberta, setGaleriaAberta] = useState(false);
   const [guardarAberto, setGuardarAberto] = useState(false);
   const [guardarInicial, setGuardarInicial] = useState({ nome: "", custo: "", imposto: impostoDaEdicao({ impostoPresetId: null, impostoNome: "", impostoCnpj: "", impostoAliquota: "", impostoBase: "venda" as const, valorNota: "", impostosExtras: [] }) });
-  const [nuvemPronta, setNuvemPronta] = useState(false);
+  // "pronta" só depois de uma leitura bem-sucedida da nuvem. Sem isso o
+  // autosave espelharia um aparelho desatualizado e apagaria o catálogo.
+  const [nuvem, setNuvem] = useState<"carregando" | "erro" | "pronta">("carregando");
+  const nuvemPronta = nuvem === "pronta";
+  const [desfazer, setDesfazer] = useState<{ texto: string; acao: () => void } | null>(null);
   const bancoRef = useRef(banco);
   bancoRef.current = banco;
 
+  const avisouAparelho = useRef(false);
   useEffect(() => {
-    persistirBanco(banco);
+    if (persistirBanco(banco) || avisouAparelho.current) return;
+    avisouAparelho.current = true;
+    setAvisoSalvo("Não deu para gravar neste aparelho. Os dados seguem só na nuvem.");
   }, [banco]);
 
-  useEffect(() => {
+  // Banco como estava ao abrir o app: qualquer mudança desde então (inclusive
+  // durante uma falha de leitura) é do usuário e não pode ser sobrescrita.
+  const bancoDaAbertura = useRef(banco);
+
+  function carregar() {
     let ativo = true;
+    const naCarga = bancoDaAbertura.current;
+    setNuvem("carregando");
     carregarNuvem()
-      .then(async (remoto) => {
+      .then(async (carga) => {
         if (!ativo) return;
-        if (remoto) setBanco(remoto);
-        else await salvarNuvem(bancoRef.current);
+        if (!carga) {
+          const { ignorados } = await salvarNuvem(bancoRef.current);
+          if (ignorados.length) setAvisoSalvo(textoIgnorados(ignorados));
+        } else {
+          setBanco((atual) =>
+            mesclarBancos(atual, carga.banco, {
+              sincronizadoEm: carga.sincronizadoEm,
+              manterFormulario: atual.formulario !== naCarga.formulario,
+              manterPreferencias: atual.preferencias !== naCarga.preferencias,
+            }),
+          );
+        }
+        if (ativo) setNuvem("pronta");
       })
-      .catch(() => {
-        if (ativo) setAvisoSalvo("Não foi possível atualizar os dados.");
-      })
-      .finally(() => {
-        if (ativo) setNuvemPronta(true);
+      .catch((erro) => {
+        console.error("Falha ao carregar a nuvem", erro);
+        if (ativo) setNuvem("erro");
       });
     return () => {
       ativo = false;
     };
-  }, []);
+  }
+
+  useEffect(() => carregar(), []);
+
+  useEffect(() => {
+    if (!desfazer) return;
+    const timer = window.setTimeout(() => setDesfazer(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [desfazer]);
 
   useEffect(() => {
     if (!avisoSalvo) return;
@@ -97,7 +129,14 @@ export function App() {
   useEffect(() => {
     if (!nuvemPronta) return;
     const timer = window.setTimeout(() => {
-      salvarNuvem(banco).catch(() => setAvisoSalvo("Não foi possível salvar."));
+      salvarNuvem(banco)
+        .then(({ ignorados }) => {
+          if (ignorados.length) setAvisoSalvo(textoIgnorados(ignorados));
+        })
+        .catch((erro) => {
+          console.error("Falha ao salvar na nuvem", erro);
+          setAvisoSalvo("Não foi possível salvar.");
+        });
     }, 700);
     return () => window.clearTimeout(timer);
   }, [banco, nuvemPronta]);
@@ -236,6 +275,11 @@ export function App() {
   }
 
   function excluirProduto(id: string) {
+    const indice = banco.produtos.findIndex((item) => item.id === id);
+    if (indice < 0) return;
+    const removido = banco.produtos[indice];
+    const eraAtual = banco.formulario.produtoId === id;
+    const custoOrigem = banco.formulario.custoOrigem;
     setBanco((atual) => ({
       ...atual,
       produtos: atual.produtos.filter((item) => item.id !== id),
@@ -244,7 +288,37 @@ export function App() {
           ? { ...atual.formulario, produtoId: null, custoOrigem: null }
           : atual.formulario,
     }));
-    setAvisoSalvo("Produto excluído.");
+    setDesfazer({
+      texto: `Produto “${removido.nome}” excluído.`,
+      acao: () =>
+        setBanco((atual) => {
+          if (atual.produtos.some((item) => item.id === id)) return atual;
+          const produtos = atual.produtos.slice();
+          produtos.splice(Math.min(indice, produtos.length), 0, removido);
+          return {
+            ...atual,
+            produtos,
+            formulario: eraAtual && atual.formulario.produtoId == null ? { ...atual.formulario, produtoId: id, custoOrigem } : atual.formulario,
+          };
+        }),
+    });
+  }
+
+  function excluirSimulacao(id: string) {
+    const indice = banco.simulacoes.findIndex((item) => item.id === id);
+    if (indice < 0) return;
+    const removida = banco.simulacoes[indice];
+    setBanco((atual) => ({ ...atual, simulacoes: atual.simulacoes.filter((item) => item.id !== id) }));
+    setDesfazer({
+      texto: `Simulação “${removida.nome}” excluída.`,
+      acao: () =>
+        setBanco((atual) => {
+          if (atual.simulacoes.some((item) => item.id === id)) return atual;
+          const simulacoes = atual.simulacoes.slice();
+          simulacoes.splice(Math.min(indice, simulacoes.length), 0, removida);
+          return { ...atual, simulacoes };
+        }),
+    });
   }
 
   function editarProduto(produto: Produto) {
@@ -384,6 +458,11 @@ export function App() {
   }
 
   function salvarSimulacao(nome: string, calculadora: "ideal" | "lucro", cotacao: Cotacao) {
+    const resumo = resumoDaCotacao(cotacao);
+    if (!resumoValido({ ...resumo })) {
+      setAvisoSalvo("Este cálculo não deu um valor válido. Revise os campos.");
+      return;
+    }
     const simulacao: SimulacaoSalva = {
       id: crypto.randomUUID(),
       nome: nome.trim(),
@@ -391,14 +470,7 @@ export function App() {
       calculadora,
       marketplace: banco.formulario.marketplace,
       formulario: structuredClone(banco.formulario),
-      resumo: {
-        precoEfetivo: cotacao.precoEfetivo,
-        precoAnuncio: cotacao.precoAnuncio,
-        lucro: cotacao.lucro,
-        margem: cotacao.margem,
-        retorno: cotacao.retorno,
-        repasse: cotacao.repasse,
-      },
+      resumo,
     };
     setBanco((atual) => ({ ...atual, simulacoes: [simulacao, ...atual.simulacoes] }));
     setAvisoSalvo("Simulação salva.");
@@ -449,7 +521,31 @@ export function App() {
             />
           )}
         </div>
-        {avisoSalvo ? <p className={avisoSaindo ? "toast saindo" : "toast"}>{avisoSalvo}</p> : null}
+        {nuvem === "erro" ? (
+          <div className="aviso-nuvem" role="alert">
+            <p>Não foi possível ler os dados da nuvem. Suas mudanças ficam só neste aparelho até a leitura dar certo.</p>
+            <button type="button" className="secundario" onClick={() => carregar()}>
+              Tentar de novo
+            </button>
+          </div>
+        ) : null}
+        {desfazer ? (
+          <div className="toast toast-desfazer" role="status">
+            <span>{desfazer.texto}</span>
+            <button
+              type="button"
+              className="texto"
+              onClick={() => {
+                desfazer.acao();
+                setDesfazer(null);
+              }}
+            >
+              Desfazer
+            </button>
+          </div>
+        ) : avisoSalvo ? (
+          <p className={avisoSaindo ? "toast saindo" : "toast"}>{avisoSalvo}</p>
+        ) : null}
       </main>
       {galeriaAberta ? (
         <Galeria
@@ -479,7 +575,7 @@ export function App() {
             };
             setBanco((atual) => ({ ...atual, simulacoes: [copia, ...atual.simulacoes] }));
           }}
-          onExcluirSimulacao={(id) => setBanco((atual) => ({ ...atual, simulacoes: atual.simulacoes.filter((item) => item.id !== id) }))}
+          onExcluirSimulacao={excluirSimulacao}
         />
       ) : null}
 

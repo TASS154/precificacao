@@ -1,3 +1,4 @@
+import { LIMITES } from "./limites";
 import type { BaseTributavel, Formulario, ImpostoExtra, Preferencias, PresetImposto, Produto, TipoImpostoSalvo } from "./types";
 
 /** Hipóteses editáveis para precificação — não substituem o contador. */
@@ -58,7 +59,7 @@ export function incluirTipoImposto(lista: TipoImpostoSalvo[], tipo: TipoImpostoS
   const chave = nome.toLocaleLowerCase("pt-BR");
   const indice = lista.findIndex((item) => item.nome.trim().toLocaleLowerCase("pt-BR") === chave);
   const item = { nome, aliquota: tipo.aliquota };
-  if (indice < 0) return [item, ...lista].slice(0, 30);
+  if (indice < 0) return [item, ...lista].slice(0, LIMITES.tipos);
   const copia = lista.slice();
   copia[indice] = item;
   return copia;
@@ -139,7 +140,7 @@ export function normalizarPreset(parcial: Partial<PresetImposto> & Pick<PresetIm
 export function incluirPreset(lista: PresetImposto[], preset: PresetImposto): PresetImposto[] {
   const nome = preset.nome.trim().toLocaleLowerCase("pt-BR");
   const indice = lista.findIndex((item) => item.id === preset.id || item.nome.trim().toLocaleLowerCase("pt-BR") === nome);
-  if (indice < 0) return [preset, ...lista].slice(0, 15);
+  if (indice < 0) return [preset, ...lista].slice(0, LIMITES.presets);
   const copia = lista.slice();
   copia[indice] = { ...preset, id: lista[indice].id };
   return copia;

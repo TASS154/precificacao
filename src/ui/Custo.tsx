@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { calcularCustoUnitario } from "../domain/cost";
+import { LIMITES } from "../domain/limites";
 import { formatBRL, parseNumero } from "../domain/money";
 import type { ItemCusto, ModoCusto, Produto } from "../domain/types";
 import { Abas, GuardarFixo, type Aba } from "./Abas";
@@ -136,7 +137,7 @@ export function Custo({
         <div data-tour="modos">
           <Abas aba={abaPedido} onChange={onAba} />
         </div>
-        <Campo tour="nome-produto" label="Nome do produto" value={rascunho.nome} onChange={(nome) => onChange({ ...rascunho, nome })} inputMode="text" />
+        <Campo tour="nome-produto" label="Nome do produto" value={rascunho.nome} onChange={(nome) => onChange({ ...rascunho, nome })} inputMode="text" maxLength={LIMITES.nomeProduto} />
         <div className="opcoes" role="group" aria-label="Composição do custo" data-tour="composicao">
           <Opcao ativo={rascunho.modo === "fabricacao"} onClick={() => onChange({ ...rascunho, modo: "fabricacao" })}>
             Fabricação
@@ -158,6 +159,7 @@ export function Custo({
           titulo="Materiais e componentes"
           tour="materiais"
           itens={rascunho.materiais}
+          maximo={LIMITES.materiais}
           onChange={(materiais) => onChange({ ...rascunho, materiais })}
         />
       ) : null}
@@ -169,7 +171,7 @@ export function Custo({
         </section>
       ) : null}
 
-      <Linhas titulo="Outros custos" tour="outros" itens={rascunho.outros} onChange={(outros) => onChange({ ...rascunho, outros })} vazio />
+      <Linhas titulo="Outros custos" tour="outros" itens={rascunho.outros} maximo={LIMITES.outros} onChange={(outros) => onChange({ ...rascunho, outros })} vazio />
 
       <section className="bloco" data-tour="perda">
         <div className="dupla">
@@ -303,13 +305,16 @@ function Linhas({
   onChange,
   vazio = false,
   tour,
+  maximo,
 }: {
   titulo: string;
   itens: ItemCusto[];
   onChange: (itens: ItemCusto[]) => void;
   vazio?: boolean;
   tour?: string;
+  maximo: number;
 }) {
+  const cheio = itens.length >= maximo;
   return (
     <section className="bloco" data-tour={tour}>
       <h3>{titulo}</h3>
@@ -319,6 +324,7 @@ function Linhas({
             <span className="rotulo">Descrição</span>
             <input
               value={item.descricao}
+              maxLength={LIMITES.descricaoCusto}
               onChange={(evento) => onChange(itens.map((atual) => (atual.id === item.id ? { ...atual, descricao: evento.target.value } : atual)))}
             />
           </label>
@@ -334,9 +340,17 @@ function Linhas({
         </div>
       ))}
       {!itens.length && vazio ? <p className="apoio">Nenhum custo extra.</p> : null}
-      <button type="button" className="secundario" onClick={() => onChange([...itens, { id: crypto.randomUUID(), descricao: "", valor: 0 }])}>
+      <button
+        type="button"
+        className="secundario"
+        disabled={cheio}
+        onClick={() => {
+          if (!cheio) onChange([...itens, { id: crypto.randomUUID(), descricao: "", valor: 0 }]);
+        }}
+      >
         Adicionar linha
       </button>
+      {cheio ? <p className="limite-aviso">Limite de {maximo} linhas.</p> : null}
     </section>
   );
 }

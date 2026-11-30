@@ -10,7 +10,11 @@ export function visitanteLocal(): string | null {
 }
 
 export function guardarVisitanteLocal(nome: string) {
-  localStorage.setItem(CHAVE, nome.trim());
+  try {
+    localStorage.setItem(CHAVE, nome.trim());
+  } catch {
+    // Sem localStorage o tutorial só volta a aparecer na próxima visita.
+  }
 }
 
 export function idDoNome(nome: string): string {

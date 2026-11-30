@@ -9,6 +9,7 @@ import {
   tipoDeImposto,
   type ImpostoEdicao,
 } from "../domain/imposto";
+import { LIMITES } from "../domain/limites";
 import { Campo } from "./Campo";
 
 export function TipoImposto({
@@ -75,6 +76,7 @@ export function TipoImposto({
           value={rascunho}
           onChange={setRascunho}
           inputMode="text"
+          maxLength={LIMITES.nomeImposto}
           onBlur={() => confirmarOutro(rascunho)}
         />
       ) : null}
@@ -214,6 +216,7 @@ export function ImpostoItem({
               label="Nome do imposto extra"
               value={item.nome}
               inputMode="text"
+              maxLength={LIMITES.nomeImposto}
               onChange={(nome) => extras(valor.extras.map((atual) => (atual.id === item.id ? { ...atual, nome } : atual)))}
             />
             <Campo
@@ -232,10 +235,16 @@ export function ImpostoItem({
       <button
         type="button"
         className="secundario"
-        onClick={() => extras([...valor.extras, { id: crypto.randomUUID(), nome: "", aliquota: "" }])}
+        disabled={valor.extras.length >= LIMITES.impostosExtras}
+        onClick={() => {
+          if (valor.extras.length < LIMITES.impostosExtras) extras([...valor.extras, { id: crypto.randomUUID(), nome: "", aliquota: "" }]);
+        }}
       >
         Adicionar imposto extra
       </button>
+      {valor.extras.length >= LIMITES.impostosExtras ? (
+        <p className="limite-aviso">Limite de {LIMITES.impostosExtras} impostos extras.</p>
+      ) : null}
     </>
   );
 }

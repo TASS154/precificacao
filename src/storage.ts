@@ -76,6 +76,13 @@ export function carregarBanco(): BancoLocal {
   }
 }
 
-export function persistirBanco(banco: BancoLocal) {
-  localStorage.setItem(CHAVE, JSON.stringify(banco));
+/** Grava no aparelho. Devolve false se o localStorage recusar (modo privado, cota cheia). */
+export function persistirBanco(banco: BancoLocal): boolean {
+  try {
+    localStorage.setItem(CHAVE, JSON.stringify(banco));
+    return true;
+  } catch (erro) {
+    console.warn("Não foi possível gravar no aparelho", erro);
+    return false;
+  }
 }
