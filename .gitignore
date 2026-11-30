@@ -11,3 +11,5 @@ firestore.analysis.md
 backups/
 firestore-debug.log
 ui-debug.log
+dist-auditoria
+auditoria/

@@ -511,6 +511,7 @@ export function App() {
   return (
     <div className="app">
       <main>
+        <h1 className="so-leitor">Precificar — calculadora de preço para marketplaces</h1>
         {menuAberto ? null : (
           <button type="button" className="tour-abrir" onClick={abrirMenu}>
             Menu

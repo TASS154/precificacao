@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ModoCusto } from "../domain/types";
 import { marcarTutorialVisto, tutorialVisto } from "../tutorial";
+import { useDialogo } from "./useDialogo";
 import { type Aba } from "./Abas";
 
 type ParteGuardar = "item" | "item-imposto" | "empresa";
@@ -250,6 +251,7 @@ export function Tutorial({
   manual?: boolean;
 }) {
   const [passo, setPasso] = useState(0);
+  const dialogo = useDialogo<HTMLDivElement>(onFechar);
   const [caixa, setCaixa] = useState<{ top: number; left: number; width: number; height: number } | null>(null);
 
   const atual = PASSOS[passo] ?? null;
@@ -318,7 +320,7 @@ export function Tutorial({
     : undefined;
 
   return (
-    <div className="tour" role="dialog" aria-modal="true" aria-labelledby="tour-titulo">
+    <div className="tour" role="dialog" aria-modal="true" aria-labelledby="tour-titulo" ref={dialogo} tabIndex={-1}>
       <div className="tour-velo" style={caixa ? { background: "transparent" } : undefined} />
       {estiloFuro ? (
         <>

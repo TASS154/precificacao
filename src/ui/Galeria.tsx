@@ -6,6 +6,7 @@ import { formatBRL, formatPercent, parseNumero } from "../domain/money";
 import type { PresetImposto, Produto, SimulacaoSalva, TipoImpostoSalvo } from "../domain/types";
 import { Campo } from "./Campo";
 import { ImpostoEmpresa, ImpostoItem } from "./ImpostoCampos";
+import { useDialogo } from "./useDialogo";
 
 function Modal({
   titulo,
@@ -18,17 +19,13 @@ function Modal({
   children: ReactNode;
   estreito?: boolean;
 }) {
-  useEffect(() => {
-    function aoTeclar(evento: KeyboardEvent) {
-      if (evento.key === "Escape") onFechar();
-    }
-    window.addEventListener("keydown", aoTeclar);
-    return () => window.removeEventListener("keydown", aoTeclar);
-  }, [onFechar]);
+  const dialogo = useDialogo<HTMLDivElement>(onFechar);
 
   return (
     <div className="cortina" onClick={onFechar}>
       <div
+        ref={dialogo}
+        tabIndex={-1}
         className={estreito ? "painel-modal estreito" : "painel-modal"}
         role="dialog"
         aria-modal="true"

@@ -5,6 +5,7 @@ import type { ModoCusto, PresetImposto, Produto, TipoImpostoSalvo } from "../dom
 import type { Aba } from "./Abas";
 import { Campo } from "./Campo";
 import { Tutorial } from "./Tutorial";
+import { useDialogo } from "./useDialogo";
 
 type Vista = "inicio" | "tour" | "docs" | "produtos" | "impostos";
 
@@ -59,6 +60,8 @@ export function Menu({
   const [importando, setImportando] = useState(false);
   const [resultadoImportacao, setResultadoImportacao] = useState("");
   const [vista, setVista] = useState<Vista>("inicio");
+  // O tour substitui o painel do menu: o diálogo do menu só vale fora dele.
+  const dialogo = useDialogo<HTMLDivElement>(onFechar, aberto && vista !== "tour");
   const [confirmar, setConfirmar] = useState<string | null>(null);
   const [editandoTipo, setEditandoTipo] = useState<string | null>(null);
   const [aliquotaTipo, setAliquotaTipo] = useState("");
@@ -90,7 +93,15 @@ export function Menu({
 
   return (
     <div className="cortina" onClick={onFechar}>
-      <div className="painel-modal menu-painel" onClick={(evento) => evento.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="menu-titulo">
+      <div
+        ref={dialogo}
+        tabIndex={-1}
+        className="painel-modal menu-painel"
+        onClick={(evento) => evento.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="menu-titulo"
+      >
         <div className="modal-topo">
           <h2 id="menu-titulo">{tituloVista(vista)}</h2>
           <button type="button" className="texto" onClick={onFechar}>
