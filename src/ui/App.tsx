@@ -1,32 +1,10 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { preferenciasPadrao } from "../domain/defaults";
-import {
-  aplicarImpostoNoProduto,
-  digitosCnpj,
-  excluirPreset,
-  excluirTipoImposto,
-  extrasNumericos,
-  formularioDoProduto,
-  impostoDaEdicao,
-  incluirTipoImposto,
-  preferenciaDoImposto,
-  textoAliquota,
-  type ImpostoEdicao,
-} from "../domain/imposto";
-import type {
-  BancoLocal,
-  Cotacao,
-  Formulario,
-  ModoCusto,
-  Preferencias,
-  PresetImposto,
-  Produto,
-  SimulacaoSalva,
-  TipoImpostoSalvo,
-} from "../domain/types";
+import { aplicarImpostoNoProduto, extrasNumericos, impostoDaEdicao, textoAliquota, type ImpostoEdicao } from "../domain/imposto";
+import type { BancoLocal, Cotacao, Formulario, ModoCusto, PresetImposto, Produto, SimulacaoSalva, TipoImpostoSalvo } from "../domain/types";
 import { parseNumero } from "../domain/money";
 import { resumoDaCotacao, resumoValido } from "../domain/limites";
 import { mesclarBancos } from "../domain/mescla";
+import * as acoes from "../state/acoesBanco";
 import { IMPORTAR_CATALOGO_ANTIGO } from "../flags";
 import { carregarNuvem, lerCatalogoAntigo, salvarNuvem, textoIgnorados } from "../nuvemSobDemanda";
 import { carregarBanco, formularioCompleto, persistirBanco } from "../storage";
@@ -190,85 +168,23 @@ export function App() {
   }
 
   function usarProduto(produto: Produto) {
-    patchForm((form) => ({
-      ...formularioDoProduto(form, produto),
-      custoOrigem: produto.custoUnitario,
-      custoUnitario: textoNumero(produto.custoUnitario),
-    }));
+    setBanco((atual) => acoes.usarProduto(atual, produto));
     setRascunho(rascunhoDoProduto(produto));
   }
 
-  function presetDaEdicao(
-    imposto: ImpostoEdicao,
-    preferencias: Preferencias,
-  ): { preset: PresetImposto; preferencias: Preferencias } | null {
-    const aliquota = parseNumero(imposto.aliquota);
-    if (!imposto.nome.trim() || aliquota == null || aliquota < 0 || aliquota >= 100) return null;
-    const existente = preferencias.presetsImposto.find(
-      (item) =>
-        item.id === imposto.presetId || item.nome.trim().toLocaleLowerCase("pt-BR") === imposto.nome.trim().toLocaleLowerCase("pt-BR"),
-    );
-    const preset: PresetImposto = {
-      id: existente?.id ?? imposto.presetId ?? crypto.randomUUID(),
-      nome: imposto.nome.trim(),
-      cnpj: digitosCnpj(imposto.cnpj),
-      aliquota,
-      base: imposto.base,
-    };
-    return { preset, preferencias: preferenciaDoImposto(preferencias, preset) };
-  }
-
   function salvarLista(imposto: ImpostoEdicao): string | null {
-    const montado = presetDaEdicao(imposto, banco.preferencias);
+    const montado = acoes.presetDaEdicao(imposto, banco.preferencias);
     if (!montado) {
       setAvisoSalvo("Escolha o tipo e a alíquota.");
       return null;
     }
-    setBanco((atual) => ({ ...atual, preferencias: preferenciaDoImposto(atual.preferencias, montado.preset) }));
-    patchForm((form) => ({ ...form, impostoPresetId: montado.preset.id }));
+    setBanco((atual) => acoes.salvarPresetNaLista(atual, montado.preset));
     setAvisoSalvo("Imposto salvo na lista.");
     return montado.preset.id;
   }
 
   function salvarProduto(produto: Produto) {
-    setBanco((atual) => {
-      const edicao = impostoDaEdicao(atual.formulario);
-      const aliquota = parseNumero(edicao.aliquota);
-      const extras = extrasNumericos(edicao.extras, parseNumero);
-      const completo =
-        produto.impostoAliquota != null || !edicao.nome.trim() || aliquota == null || extras == null
-          ? produto
-          : aplicarImpostoNoProduto(produto, {
-              presetId: edicao.presetId,
-              nome: edicao.nome,
-              cnpj: edicao.cnpj,
-              aliquota,
-              base: edicao.base,
-              valorNota: edicao.base === "nota" ? parseNumero(edicao.valorNota) : null,
-              extras,
-            });
-      return {
-        ...atual,
-        produtos: atual.produtos.some((item) => item.id === completo.id)
-          ? atual.produtos.map((item) => (item.id === completo.id ? completo : item))
-          : [completo, ...atual.produtos],
-      };
-    });
-  }
-
-  function produtoSimples(id: string, nome: string, custo: number): Produto {
-    return {
-      id,
-      nome,
-      modo: "revenda",
-      materiais: [],
-      aquisicao: custo,
-      outros: [],
-      perda: 0,
-      embalagem: 0,
-      custoUnitario: custo,
-      atualizadoEm: new Date().toISOString(),
-    };
+    setBanco((atual) => acoes.salvarProduto(atual, produto));
   }
 
   function mostrarCustoCompleto() {
@@ -313,71 +229,36 @@ export function App() {
   }
 
   function registrarTipo(tipo: TipoImpostoSalvo) {
-    setBanco((atual) => ({
-      ...atual,
-      preferencias: {
-        ...atual.preferencias,
-        tiposImposto: incluirTipoImposto(atual.preferencias.tiposImposto, tipo),
-      },
-    }));
+    setBanco((atual) => acoes.registrarTipo(atual, tipo));
   }
 
   function excluirProduto(id: string) {
-    const indice = banco.produtos.findIndex((item) => item.id === id);
-    if (indice < 0) return;
-    const removido = banco.produtos[indice];
-    const eraAtual = banco.formulario.produtoId === id;
-    const custoOrigem = banco.formulario.custoOrigem;
-    setBanco((atual) => ({
-      ...atual,
-      produtos: atual.produtos.filter((item) => item.id !== id),
-      formulario: atual.formulario.produtoId === id ? { ...atual.formulario, produtoId: null, custoOrigem: null } : atual.formulario,
-    }));
+    const { removido } = acoes.removerProduto(banco, id);
+    if (!removido) return;
+    setBanco((atual) => acoes.removerProduto(atual, id).banco);
     setDesfazer({
-      texto: `Produto “${removido.nome}” excluído.`,
-      acao: () =>
-        setBanco((atual) => {
-          if (atual.produtos.some((item) => item.id === id)) return atual;
-          const produtos = atual.produtos.slice();
-          produtos.splice(Math.min(indice, produtos.length), 0, removido);
-          return {
-            ...atual,
-            produtos,
-            formulario:
-              eraAtual && atual.formulario.produtoId == null ? { ...atual.formulario, produtoId: id, custoOrigem } : atual.formulario,
-          };
-        }),
+      texto: `Produto “${removido.produto.nome}” excluído.`,
+      acao: () => setBanco((atual) => acoes.restaurarProduto(atual, removido)),
     });
   }
 
   function excluirSimulacao(id: string) {
-    const indice = banco.simulacoes.findIndex((item) => item.id === id);
-    if (indice < 0) return;
-    const removida = banco.simulacoes[indice];
-    setBanco((atual) => ({ ...atual, simulacoes: atual.simulacoes.filter((item) => item.id !== id) }));
+    const { removida } = acoes.removerSimulacao(banco, id);
+    if (!removida) return;
+    setBanco((atual) => acoes.removerSimulacao(atual, id).banco);
     setDesfazer({
-      texto: `Simulação “${removida.nome}” excluída.`,
-      acao: () =>
-        setBanco((atual) => {
-          if (atual.simulacoes.some((item) => item.id === id)) return atual;
-          const simulacoes = atual.simulacoes.slice();
-          simulacoes.splice(Math.min(indice, simulacoes.length), 0, removida);
-          return { ...atual, simulacoes };
-        }),
+      texto: `Simulação “${removida.simulacao.nome}” excluída.`,
+      acao: () => setBanco((atual) => acoes.restaurarSimulacao(atual, removida)),
     });
   }
 
   // IMPORTAR_CATALOGO_ANTIGO
   async function importarCatalogoAntigo(): Promise<string> {
     const antigos = await lerCatalogoAntigo();
-    const existentes = new Set(bancoRef.current.produtos.map((item) => item.id));
-    const novos = antigos.filter((item) => !existentes.has(item.id));
-    if (!novos.length) return antigos.length ? "Você já tem todos os produtos do catálogo antigo." : "O catálogo antigo está vazio.";
-    setBanco((atual) => {
-      const ids = new Set(atual.produtos.map((item) => item.id));
-      return { ...atual, produtos: [...atual.produtos, ...novos.filter((item) => !ids.has(item.id))] };
-    });
-    return `${novos.length} produto(s) importado(s).`;
+    const { importados } = acoes.importarProdutos(bancoRef.current, antigos);
+    if (!importados) return antigos.length ? "Você já tem todos os produtos do catálogo antigo." : "O catálogo antigo está vazio.";
+    setBanco((atual) => acoes.importarProdutos(atual, antigos).banco);
+    return `${importados} produto(s) importado(s).`;
   }
 
   function editarProduto(produto: Produto) {
@@ -388,14 +269,7 @@ export function App() {
   }
 
   function usarPreset(preset: PresetImposto) {
-    patchForm((form) => ({
-      ...form,
-      impostoPresetId: preset.id,
-      impostoNome: preset.nome,
-      impostoCnpj: preset.cnpj,
-      impostoAliquota: textoAliquota(preset.aliquota),
-      impostoBase: preset.base,
-    }));
+    setBanco((atual) => acoes.usarPreset(atual, preset));
   }
 
   function editarPreset(preset: PresetImposto) {
@@ -420,26 +294,12 @@ export function App() {
   }
 
   function removerPreset(id: string) {
-    setBanco((atual) => {
-      const restantes = excluirPreset(atual.preferencias.presetsImposto, id);
-      const presets = restantes.length ? restantes : preferenciasPadrao().presetsImposto;
-      return {
-        ...atual,
-        preferencias: { ...atual.preferencias, presetsImposto: presets },
-        formulario: atual.formulario.impostoPresetId === id ? { ...atual.formulario, impostoPresetId: null } : atual.formulario,
-      };
-    });
+    setBanco((atual) => acoes.removerPreset(atual, id));
     setAvisoSalvo(banco.preferencias.presetsImposto.length <= 1 ? "Mantido o imposto padrão." : "Imposto excluído da lista.");
   }
 
   function removerTipo(nome: string) {
-    setBanco((atual) => ({
-      ...atual,
-      preferencias: {
-        ...atual.preferencias,
-        tiposImposto: excluirTipoImposto(atual.preferencias.tiposImposto, nome),
-      },
-    }));
+    setBanco((atual) => acoes.removerTipo(atual, nome));
     setAvisoSalvo("Tipo de imposto excluído.");
   }
 
@@ -467,11 +327,11 @@ export function App() {
     } else if (existente && Math.abs(existente.custoUnitario - dados.custo) < 0.001) {
       produto = { ...existente, nome: dados.nome, atualizadoEm: new Date().toISOString() };
     } else {
-      produto = produtoSimples(existente?.id ?? rascunho.id ?? crypto.randomUUID(), dados.nome, dados.custo);
+      produto = acoes.produtoSimples(existente?.id ?? rascunho.id ?? crypto.randomUUID(), dados.nome, dados.custo);
     }
     const empresaPreenchida = Boolean(dados.tipoEmpresa.trim() && dados.aliquotaEmpresa.trim());
     const montado = empresaPreenchida
-      ? presetDaEdicao(
+      ? acoes.presetDaEdicao(
           { ...dados.imposto, nome: dados.tipoEmpresa, aliquota: dados.aliquotaEmpresa, cnpj: dados.imposto.cnpj },
           banco.preferencias,
         )
@@ -485,32 +345,17 @@ export function App() {
       valorNota: dados.imposto.base === "nota" ? parseNumero(dados.imposto.valorNota) : null,
       extras,
     });
-    setBanco((atual) => {
-      let preferencias = montado?.preferencias ?? atual.preferencias;
-      preferencias = {
-        ...preferencias,
-        tiposImposto: incluirTipoImposto(preferencias.tiposImposto, { nome: dados.imposto.nome, aliquota }),
-      };
-      if (empresaPreenchida) {
-        preferencias = {
-          ...preferencias,
-          tiposImposto: incluirTipoImposto(preferencias.tiposImposto, {
-            nome: dados.tipoEmpresa,
-            aliquota: parseNumero(dados.aliquotaEmpresa) ?? aliquota,
-          }),
-        };
-      }
-      for (const extra of extras) {
-        if (extra.nome) preferencias = { ...preferencias, tiposImposto: incluirTipoImposto(preferencias.tiposImposto, extra) };
-      }
-      return {
-        ...atual,
-        preferencias,
-        produtos: atual.produtos.some((item) => item.id === produto.id)
-          ? atual.produtos.map((item) => (item.id === produto.id ? produto : item))
-          : [produto, ...atual.produtos],
-      };
-    });
+    const produtoFinal = produto;
+    setBanco((atual) =>
+      acoes.guardarProduto(atual, produtoFinal, {
+        preferencias: montado?.preferencias,
+        impostoItem: { nome: dados.imposto.nome, aliquota },
+        impostoEmpresa: empresaPreenchida
+          ? { nome: dados.tipoEmpresa, aliquota: parseNumero(dados.aliquotaEmpresa) ?? aliquota }
+          : undefined,
+        extras,
+      }),
+    );
     usarProduto(produto);
     setGuardarAberto(false);
     setAvisoSalvo("Produto guardado.");
@@ -531,7 +376,7 @@ export function App() {
       formulario: structuredClone(banco.formulario),
       resumo,
     };
-    setBanco((atual) => ({ ...atual, simulacoes: [simulacao, ...atual.simulacoes] }));
+    setBanco((atual) => acoes.adicionarSimulacao(atual, simulacao));
     setAvisoSalvo("Simulação salva.");
   }
 
@@ -639,15 +484,7 @@ export function App() {
               setVersao((valor) => valor + 1);
               setGaleriaAberta(false);
             }}
-            onDuplicarSimulacao={(simulacao) => {
-              const copia: SimulacaoSalva = {
-                ...structuredClone(simulacao),
-                id: crypto.randomUUID(),
-                nome: `Cópia de ${simulacao.nome}`,
-                criadaEm: new Date().toISOString(),
-              };
-              setBanco((atual) => ({ ...atual, simulacoes: [copia, ...atual.simulacoes] }));
-            }}
+            onDuplicarSimulacao={(simulacao) => setBanco((atual) => acoes.duplicarSimulacao(atual, simulacao, crypto.randomUUID()))}
             onExcluirSimulacao={excluirSimulacao}
           />
         ) : null}
