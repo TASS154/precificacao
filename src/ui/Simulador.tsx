@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { FONTES } from "../domain/defaults";
+import { FONTES, TAXAS_CONFERIDAS_EM } from "../domain/defaults";
 import { calcularPrecoIdeal, cotar } from "../domain/engine";
 import { impostoDiverge, textoAliquota } from "../domain/imposto";
 import { LIMITES } from "../domain/limites";
@@ -876,7 +876,10 @@ function Regras({
           </>
         ) : null}
 
-        <p className="apoio">{fonte.nota}</p>
+        <p className="apoio">
+          {fonte.status} · {fonte.vigencia}. {fonte.nota}
+        </p>
+        <p className="apoio">Taxas conferidas em {TAXAS_CONFERIDAS_EM}.</p>
       </details>
     </section>
   );
