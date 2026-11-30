@@ -24,7 +24,7 @@ function banco(parcial: Partial<BancoLocal>): BancoLocal {
 }
 
 const SINCRONIZADO = "2026-11-20T12:00:00.000Z";
-const opcoes = { sincronizadoEm: SINCRONIZADO, manterFormulario: false, manterPreferencias: false };
+const opcoes = { manterFormulario: false, manterPreferencias: false };
 
 describe("mesclarBancos", () => {
   it("aparelho novo e vazio recebe tudo da nuvem", () => {
@@ -37,9 +37,9 @@ describe("mesclarBancos", () => {
     expect(mesclarBancos(local, banco({}), opcoes).produtos.map((p) => p.id)).toEqual(["novo"]);
   });
 
-  it("produto antigo que sumiu da nuvem não volta", () => {
-    const local = banco({ produtos: [produto("apagado", "2026-11-01T00:00:00.000Z")] });
-    expect(mesclarBancos(local, banco({}), opcoes).produtos).toEqual([]);
+  it("produto antigo que só existe no aparelho é mantido (pode nunca ter subido)", async () => {
+    const local = banco({ produtos: [produto("so-aqui", "2026-11-01T00:00:00.000Z")] });
+    expect(mesclarBancos(local, banco({}), opcoes).produtos.map((p) => p.id)).toEqual(["so-aqui"]);
   });
 
   it("edição offline mais recente ganha da nuvem", () => {
@@ -54,11 +54,12 @@ describe("mesclarBancos", () => {
     expect(mesclarBancos(local, remoto, opcoes).produtos[0].nome).toBe("atual");
   });
 
-  it("simulação nova do aparelho entra e a antiga não volta", () => {
+  it("simulações que só existem no aparelho entram, novas e antigas, em ordem de data", () => {
     const local = banco({
-      simulacoes: [simulacao("nova", "2026-11-21T00:00:00.000Z"), simulacao("velha", "2026-11-01T00:00:00.000Z")],
+      simulacoes: [simulacao("velha", "2026-11-01T00:00:00.000Z"), simulacao("nova", "2026-11-21T00:00:00.000Z")],
     });
-    expect(mesclarBancos(local, banco({}), opcoes).simulacoes.map((s) => s.id)).toEqual(["nova"]);
+    const remoto = banco({ simulacoes: [simulacao("nuvem", "2026-11-10T00:00:00.000Z")] });
+    expect(mesclarBancos(local, remoto, opcoes).simulacoes.map((s) => s.id)).toEqual(["nova", "nuvem", "velha"]);
   });
 
   it("mantém o formulário digitado durante a carga", () => {
@@ -68,8 +69,4 @@ describe("mesclarBancos", () => {
     expect(mesclarBancos(local, remoto, { ...opcoes, manterFormulario: true }).formulario.custoUnitario).toBe("9,90");
   });
 
-  it("sem horário de sincronização, mantém tudo o que só existe no aparelho", () => {
-    const local = banco({ produtos: [produto("a", "2020-01-01T00:00:00.000Z")] });
-    expect(mesclarBancos(local, banco({}), { ...opcoes, sincronizadoEm: null }).produtos).toHaveLength(1);
-  });
 });

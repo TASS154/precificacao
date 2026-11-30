@@ -140,5 +140,9 @@ describe("estado do catálogo", () => {
     expect(problemaDasPreferencias({ ...base, presetsImposto: presets(16) })).not.toBeNull();
     expect(problemaDasPreferencias({ ...base, presetsImposto: [] })).not.toBeNull();
     expect(problemaDasPreferencias({ ...base, tiposImposto: tipos(31) })).not.toBeNull();
+    const ruins = presets(15);
+    ruins[14] = { ...ruins[14], aliquota: 100 };
+    expect(problemaDasPreferencias({ ...base, presetsImposto: ruins })).toContain("empresa salva");
+    expect(problemaDasPreferencias({ ...base, tiposImposto: [{ nome: "X", aliquota: 120 }] })).toContain("tipo de imposto");
   });
 });

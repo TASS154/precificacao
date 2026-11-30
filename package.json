@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-precificar \"vitest run --config vitest.rules.config.ts\"",
     "backup": "node scripts/backup-firestore.mjs",
     "preview": "vite preview"
   },
@@ -16,6 +17,7 @@
     "react-dom": "^19.1.1"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
     "@types/react": "^19.1.12",
     "@types/react-dom": "^19.1.9",
     "@vitejs/plugin-react": "^5.0.2",

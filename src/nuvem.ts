@@ -14,13 +14,18 @@ import { problemaDaSimulacao, problemaDasPreferencias, problemaDoFormulario, pro
 import { formularioCompleto, preferenciasCompletas } from "./storage";
 import { idDoNome } from "./visitante";
 import { db } from "./firebase";
+import {
+  comCarimboEstado,
+  comCarimboProduto,
+  comCarimboSimulacao,
+  estadoParaNuvem,
+  limpo,
+  produtoParaNuvem,
+  simulacaoParaNuvem,
+} from "./nuvemDados";
 
 const COLECAO = "precificacao";
 const DOC = "catalogo";
-
-function limpo<T>(valor: T): T {
-  return JSON.parse(JSON.stringify(valor)) as T;
-}
 
 function iso(valor: unknown, reserva: string): string {
   if (valor instanceof Timestamp) return valor.toDate().toISOString();
@@ -42,8 +47,6 @@ function simulacaoDe(id: string, dados: DocumentData): SimulacaoSalva {
 
 export interface CargaNuvem {
   banco: BancoLocal;
-  /** atualizadoEm do documento de estado: horário do último salvamento completo. */
-  sincronizadoEm: string | null;
 }
 
 /** null = não há catálogo na nuvem. Lança erro se a leitura falhar. */
@@ -56,7 +59,6 @@ export async function carregarNuvem(): Promise<CargaNuvem | null> {
     getDocs(collection(db, COLECAO, DOC, "simulacoes")),
   ]);
   return {
-    sincronizadoEm: dados.atualizadoEm instanceof Timestamp ? dados.atualizadoEm.toDate().toISOString() : null,
     banco: {
       formulario: formularioCompleto(dados.formulario),
       preferencias: preferenciasCompletas(dados.preferencias),
@@ -105,90 +107,45 @@ export async function registrarApresentacao(nome: string) {
   await setDoc(referencia, { nome: nome.trim(), criadoEm: serverTimestamp() });
 }
 
-function formularioParaNuvem(banco: BancoLocal) {
-  const form = formularioCompleto(banco.formulario);
-  return {
-    ...form,
-    despesas: form.despesas.filter((item) => item.ativa && item.valor !== 0),
-    impostosExtras: form.impostosExtras.filter((item) => item.nome.trim() && item.aliquota.trim()),
-  };
-}
-
 export async function salvarNuvem(banco: BancoLocal) {
-  const formulario = limpo(formularioParaNuvem(banco));
-  const preferencias = limpo(preferenciasCompletas(banco.preferencias));
-  const produtos = banco.produtos
-    .filter((produto) => produto.id && produto.nome?.trim())
-    .map((produto) => {
-      const resto = limpo({
-        id: produto.id,
-        nome: produto.nome.trim(),
-        modo: produto.modo === "fabricacao" || produto.modo === "ambos" ? produto.modo : "revenda",
-        materiais: Array.isArray(produto.materiais) ? produto.materiais : [],
-        aquisicao: typeof produto.aquisicao === "number" ? produto.aquisicao : 0,
-        outros: Array.isArray(produto.outros) ? produto.outros : [],
-        perda: typeof produto.perda === "number" ? produto.perda : 0,
-        embalagem: typeof produto.embalagem === "number" ? produto.embalagem : 0,
-        custoUnitario: typeof produto.custoUnitario === "number" ? produto.custoUnitario : 0,
-        ...(produto.impostoPresetId ? { impostoPresetId: produto.impostoPresetId } : {}),
-        ...(produto.impostoNome != null ? { impostoNome: produto.impostoNome } : {}),
-        ...(produto.impostoCnpj != null ? { impostoCnpj: produto.impostoCnpj } : {}),
-        ...(typeof produto.impostoAliquota === "number" ? { impostoAliquota: produto.impostoAliquota } : {}),
-        ...(produto.impostoBase === "nota" || produto.impostoBase === "venda" ? { impostoBase: produto.impostoBase } : {}),
-        ...(typeof produto.valorNota === "number" ? { valorNota: produto.valorNota } : {}),
-        ...(Array.isArray(produto.impostosExtras) && produto.impostosExtras.length
-          ? { impostosExtras: produto.impostosExtras }
-          : {}),
-      });
-      return { id: produto.id, nome: produto.nome.trim(), resto };
-    });
-  const simulacoes = banco.simulacoes.map((simulacao) => {
-    const criada = new Date(simulacao.criadaEm);
-    const { criadaEm: _ignorada, ...resto } = limpo(simulacao);
-    return { id: simulacao.id, nome: simulacao.nome, resto, criada };
+  const estado = estadoParaNuvem(banco);
+  const produtos = banco.produtos.flatMap((produto) => {
+    const dados = produtoParaNuvem(produto);
+    return dados ? [{ id: produto.id, nome: produto.nome.trim(), dados }] : [];
   });
+  const simulacoes = banco.simulacoes.map((simulacao) => ({ id: simulacao.id, nome: simulacao.nome, ...simulacaoParaNuvem(simulacao) }));
 
   const ignorados: ItemIgnorado[] = [];
   const produtosOk: { id: string; dados: DocumentData }[] = [];
   const produtosPreservados = new Set<string>();
   for (const item of produtos) {
-    const motivo = problemaDoProduto(item.resto);
+    const motivo = problemaDoProduto(item.dados);
     if (motivo) {
       ignorados.push({ tipo: "produto", nome: item.nome, motivo });
       produtosPreservados.add(item.id);
     } else {
-      produtosOk.push({ id: item.id, dados: { ...item.resto, atualizadoEm: serverTimestamp() } });
+      produtosOk.push({ id: item.id, dados: comCarimboProduto(item.dados) });
     }
   }
   const simulacoesOk: { id: string; dados: DocumentData }[] = [];
   const simulacoesPreservadas = new Set<string>();
   for (const item of simulacoes) {
-    const motivo = problemaDaSimulacao(item.resto);
+    const motivo = problemaDaSimulacao(item.dados);
     if (motivo) {
       ignorados.push({ tipo: "simulação", nome: item.nome || "sem nome", motivo });
       simulacoesPreservadas.add(item.id);
     } else {
-      simulacoesOk.push({
-        id: item.id,
-        dados: {
-          ...item.resto,
-          criadaEm: Timestamp.fromDate(Number.isNaN(item.criada.getTime()) ? new Date() : item.criada),
-        },
-      });
+      simulacoesOk.push({ id: item.id, dados: comCarimboSimulacao(item.dados, item.criada) });
     }
   }
 
   const motivoEstado =
-    problemaDoFormulario(formulario as unknown as Record<string, unknown>, false) ??
-    problemaDasPreferencias(preferencias as unknown as Record<string, unknown>);
+    problemaDoFormulario(estado.formulario as unknown as Record<string, unknown>, false) ??
+    problemaDasPreferencias(estado.preferencias as unknown as Record<string, unknown>);
   if (motivoEstado) {
     ignorados.push({ tipo: "formulário", nome: "calculadora atual", motivo: motivoEstado });
   } else {
-    await setDoc(doc(db, COLECAO, DOC), {
-      formulario,
-      preferencias,
-      atualizadoEm: serverTimestamp(),
-    });
+    await setDoc(doc(db, COLECAO, DOC), comCarimboEstado(estado));
   }
   await espelharColecao("produtos", produtosOk, produtosPreservados);
   await espelharColecao("simulacoes", simulacoesOk, simulacoesPreservadas);

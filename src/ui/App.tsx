@@ -78,7 +78,6 @@ export function App() {
         } else {
           setBanco((atual) =>
             mesclarBancos(atual, carga.banco, {
-              sincronizadoEm: carga.sincronizadoEm,
               manterFormulario: atual.formulario !== naCarga.formulario,
               manterPreferencias: atual.preferencias !== naCarga.preferencias,
             }),

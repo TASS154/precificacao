@@ -8,7 +8,7 @@ rules_version = '2';
 // Fields:
 //   - formulario: map (required) - calculadora atual
 //   - preferencias: map (required) - presets e configs padrão
-//   - atualizadoEm: timestamp (required, imutável só no sentido de ser o horário do pedido)
+//   - atualizadoEm: timestamp (required, horário do pedido)
 //
 // Subcollection: precificacao/catalogo/produtos
 // Document ID: id do produto (igual ao campo id)
@@ -38,6 +38,35 @@ rules_version = '2';
 //     formulario, resumo
 //
 // ===============================================================
+// Orçamento de expressões (limite do Firestore: 1000 por requisição)
+// ===============================================================
+//
+// Pior caso medido no emulador (tests/rules/orcamento.test.ts, 29/11/2026),
+// com precisão de ~60 expressões:
+//   - produto: 20 materiais + 20 outros + 10 impostos extras ≈ 820 (folga ≈ 180)
+//   - simulação: 20 despesas + 10 impostos extras ≈ 590 (folga ≈ 410)
+//   - estado: 15 presets + 30 tipos + formulário com 20 despesas e 10
+//     impostos extras ≈ 590 (folga ≈ 410)
+//
+// O que fica de fora (validado só no app, src/domain/limites.ts):
+//   - formato de cada linha de materiais/outros e de cada despesa: validar
+//     item a item cabia só até 6+6 linhas no produto e 5 despesas.
+//   - formato dos presets além do primeiro e dos tipos de imposto: validar
+//     todos cabia só até 6 presets ou 12 tipos.
+//   Os impostos extras do produto (alíquota < 100) são validados item a item.
+//
+// Como o custo foi reduzido:
+//   - Antes, cada lista testava as 20 posições mesmo vazia, e a simulação
+//     padrão (sem nenhuma despesa) já passava do limite: nenhuma simulação
+//     era gravada. Agora as listas são limitadas pelo tamanho (listaAte), e a
+//     única validada item a item usa cadeia aninhada, que para no fim da
+//     lista (scripts/gerar-listas-regras.mjs).
+//   - configs (taxas por marketplace) confere só as chaves de primeiro nível.
+//     A versão campo a campo custava sozinha quase o orçamento inteiro da
+//     simulação. O app completa configs com os padrões ao ler (configsCompletas).
+//
+// Os limites daqui são espelhados em src/domain/limites.ts.
+// ===============================================================
 service cloud.firestore {
   match /databases/{database}/documents {
     function texto(valor, maximo) {
@@ -60,204 +89,64 @@ service cloud.firestore {
       return valor is number && valor >= 0 && valor <= 1000000000;
     }
 
-    function itemCustoValido(item) {
-      return item is map
-        && item.keys().hasOnly(['id', 'descricao', 'valor'])
-        && textoCheio(item.id, 80)
-        && texto(item.descricao, 160)
-        && naoNegativo(item.valor);
+    function percentual(valor) {
+      return valor is number && valor >= 0 && valor < 100;
     }
 
-    function listaCustoValida(lista) {
+    // ---------- itens de lista ----------
+    // Só onde cabe no orçamento e importa para o cálculo (ver o topo do arquivo).
+
+    function impostoNumeroValido(item) {
+      return item.keys().hasOnly(['id', 'nome', 'aliquota'])
+        && item.id is string
+        && item.nome is string
+        && percentual(item.aliquota);
+    }
+
+    function presetValido(item) {
+      return item.keys().hasOnly(['id', 'nome', 'cnpj', 'aliquota', 'base'])
+        && item.id is string
+        && item.nome is string
+        && item.cnpj is string
+        && percentual(item.aliquota)
+        && item.base in ['venda', 'nota'];
+    }
+
+    // Listas validadas só pelo tamanho: o formato de cada item é conferido no
+    // app antes de gravar (src/domain/limites.ts).
+    function listaAte(lista, maximo) {
+      return lista is list && lista.size() <= maximo;
+    }
+
+    function listaPresetsValida(lista) {
       return lista is list
-        && lista.size() <= 20
-        && (lista.size() < 1 || itemCustoValido(lista[0]))
-        && (lista.size() < 2 || itemCustoValido(lista[1]))
-        && (lista.size() < 3 || itemCustoValido(lista[2]))
-        && (lista.size() < 4 || itemCustoValido(lista[3]))
-        && (lista.size() < 5 || itemCustoValido(lista[4]))
-        && (lista.size() < 6 || itemCustoValido(lista[5]))
-        && (lista.size() < 7 || itemCustoValido(lista[6]))
-        && (lista.size() < 8 || itemCustoValido(lista[7]))
-        && (lista.size() < 9 || itemCustoValido(lista[8]))
-        && (lista.size() < 10 || itemCustoValido(lista[9]))
-        && (lista.size() < 11 || itemCustoValido(lista[10]))
-        && (lista.size() < 12 || itemCustoValido(lista[11]))
-        && (lista.size() < 13 || itemCustoValido(lista[12]))
-        && (lista.size() < 14 || itemCustoValido(lista[13]))
-        && (lista.size() < 15 || itemCustoValido(lista[14]))
-        && (lista.size() < 16 || itemCustoValido(lista[15]))
-        && (lista.size() < 17 || itemCustoValido(lista[16]))
-        && (lista.size() < 18 || itemCustoValido(lista[17]))
-        && (lista.size() < 19 || itemCustoValido(lista[18]))
-        && (lista.size() < 20 || itemCustoValido(lista[19]));
+        && lista.size() >= 1
+        && lista.size() <= 15
+        && presetValido(lista[0]);
     }
 
-    function impostoExtraValido(item) {
-      return item is map
-        && item.keys().hasOnly(['id', 'nome', 'aliquota'])
-        && textoCheio(item.id, 80)
-        && texto(item.nome, 80)
-        && texto(item.aliquota, 20);
-    }
+    // ---------- LISTAS GERADAS (node scripts/gerar-listas-regras.mjs) ----------
 
-    function listaImpostosValida(lista) {
+    function listaImpostosNumero(lista) {
       return lista is list
         && lista.size() <= 10
-        && (lista.size() < 1 || impostoExtraValido(lista[0]))
-        && (lista.size() < 2 || impostoExtraValido(lista[1]))
-        && (lista.size() < 3 || impostoExtraValido(lista[2]))
-        && (lista.size() < 4 || impostoExtraValido(lista[3]))
-        && (lista.size() < 5 || impostoExtraValido(lista[4]))
-        && (lista.size() < 6 || impostoExtraValido(lista[5]))
-        && (lista.size() < 7 || impostoExtraValido(lista[6]))
-        && (lista.size() < 8 || impostoExtraValido(lista[7]))
-        && (lista.size() < 9 || impostoExtraValido(lista[8]))
-        && (lista.size() < 10 || impostoExtraValido(lista[9]));
+        && (lista.size() == 0 || (impostoNumeroValido(lista[0])
+        && (lista.size() == 1 || (impostoNumeroValido(lista[1])
+        && (lista.size() == 2 || (impostoNumeroValido(lista[2])
+        && (lista.size() == 3 || (impostoNumeroValido(lista[3])
+        && (lista.size() == 4 || (impostoNumeroValido(lista[4])
+        && (lista.size() == 5 || (impostoNumeroValido(lista[5])
+        && (lista.size() == 6 || (impostoNumeroValido(lista[6])
+        && (lista.size() == 7 || (impostoNumeroValido(lista[7])
+        && (lista.size() == 8 || (impostoNumeroValido(lista[8])
+        && (lista.size() == 9 || impostoNumeroValido(lista[9]))))))))))))))))))));
     }
 
-    function despesaValida(item) {
-      return item is map
-        && item.keys().hasOnly(['id', 'nome', 'tipo', 'base', 'valor', 'ativa', 'noRepasse'])
-        && textoCheio(item.id, 80)
-        && texto(item.nome, 80)
-        && item.tipo in ['percentual', 'fixo']
-        && item.base in ['preco_efetivo', 'preco_anuncio', 'custo', 'repasse']
-        && numero(item.valor)
-        && item.ativa is bool
-        && item.noRepasse is bool;
-    }
-
-    function listaDespesasValida(lista) {
-      return lista is list
-        && lista.size() <= 20
-        && (lista.size() < 1 || despesaValida(lista[0]))
-        && (lista.size() < 2 || despesaValida(lista[1]))
-        && (lista.size() < 3 || despesaValida(lista[2]))
-        && (lista.size() < 4 || despesaValida(lista[3]))
-        && (lista.size() < 5 || despesaValida(lista[4]))
-        && (lista.size() < 6 || despesaValida(lista[5]))
-        && (lista.size() < 7 || despesaValida(lista[6]))
-        && (lista.size() < 8 || despesaValida(lista[7]))
-        && (lista.size() < 9 || despesaValida(lista[8]))
-        && (lista.size() < 10 || despesaValida(lista[9]))
-        && (lista.size() < 11 || despesaValida(lista[10]))
-        && (lista.size() < 12 || despesaValida(lista[11]))
-        && (lista.size() < 13 || despesaValida(lista[12]))
-        && (lista.size() < 14 || despesaValida(lista[13]))
-        && (lista.size() < 15 || despesaValida(lista[14]))
-        && (lista.size() < 16 || despesaValida(lista[15]))
-        && (lista.size() < 17 || despesaValida(lista[16]))
-        && (lista.size() < 18 || despesaValida(lista[17]))
-        && (lista.size() < 19 || despesaValida(lista[18]))
-        && (lista.size() < 20 || despesaValida(lista[19]));
-    }
-
-    function shopeeValida(item) {
-      return item is map
-        && item.keys().hasOnly(['campanhaDestaque', 'comissaoManual', 'tarifaManual'])
-        && item.campanhaDestaque is bool
-        && numeroOuNulo(item.comissaoManual)
-        && numeroOuNulo(item.tarifaManual);
-    }
-
-    function mlValida(item) {
-      return item is map
-        && item.keys().hasOnly(['anuncio', 'comissao', 'comissaoManual', 'logistica', 'reputacao', 'pesoGramas', 'comprimento', 'largura', 'altura', 'freteManual', 'freteZeroConfirmado', 'armazenagem', 'envioAoFull'])
-        && item.anuncio in ['classico', 'premium']
-        && numero(item.comissao)
-        && item.comissaoManual is bool
-        && item.logistica in ['envios', 'full', 'coleta', 'agencia', 'flex', 'proprio']
-        && item.reputacao in ['verde', 'sem', 'mercadolider', 'outra']
-        && naoNegativo(item.pesoGramas)
-        && naoNegativo(item.comprimento)
-        && naoNegativo(item.largura)
-        && naoNegativo(item.altura)
-        && numeroOuNulo(item.freteManual)
-        && item.freteZeroConfirmado is bool
-        && naoNegativo(item.armazenagem)
-        && naoNegativo(item.envioAoFull);
-    }
-
-    function tiktokValida(item) {
-      return item is map
-        && item.keys().hasOnly(['programaEnvio', 'comissaoManual', 'tarifaManual'])
-        && item.programaEnvio is bool
-        && numeroOuNulo(item.comissaoManual)
-        && numeroOuNulo(item.tarifaManual);
-    }
-
-    function sheinValida(item) {
-      return item is map
-        && item.keys().hasOnly(['categoria', 'novoVendedor', 'comissaoManual', 'frete', 'freteZeroConfirmado'])
-        && item.categoria in ['papelaria', 'vestuario']
-        && item.novoVendedor is bool
-        && numeroOuNulo(item.comissaoManual)
-        && numeroOuNulo(item.frete)
-        && item.freteZeroConfirmado is bool;
-    }
-
-    function temuValida(item) {
-      return item is map
-        && item.keys().hasOnly(['envioElegivel', 'frete', 'freteZeroConfirmado', 'notaIgualPreco', 'valorNota', 'precoExibido'])
-        && item.envioElegivel is bool
-        && numeroOuNulo(item.frete)
-        && item.freteZeroConfirmado is bool
-        && item.notaIgualPreco is bool
-        && numeroOuNulo(item.valorNota)
-        && numeroOuNulo(item.precoExibido);
-    }
-
-    function magaluValida(item) {
-      return item is map
-        && item.keys().hasOnly(['promocaoNovo', 'comissao', 'custoFixo', 'frete', 'freteZeroConfirmado'])
-        && item.promocaoNovo is bool
-        && numeroOuNulo(item.comissao)
-        && numeroOuNulo(item.custoFixo)
-        && numeroOuNulo(item.frete)
-        && item.freteZeroConfirmado is bool;
-    }
+    // ---------- FIM DAS LISTAS GERADAS ----------
 
     function configsValidas(item) {
       return item is map
-        && item.keys().hasOnly(['shopee', 'ml', 'tiktok', 'shein', 'temu', 'magalu'])
-        && shopeeValida(item.shopee)
-        && mlValida(item.ml)
-        && tiktokValida(item.tiktok)
-        && sheinValida(item.shein)
-        && temuValida(item.temu)
-        && magaluValida(item.magalu);
-    }
-
-    function formularioLeve(item) {
-      return item is map
-        && item.keys().hasOnly(['marketplace', 'nomeProduto', 'produtoId', 'custoOrigem', 'custoUnitario', 'quantidade', 'embalagemKit', 'descontoLoja', 'descontoPlataforma', 'precoAnuncio', 'metaLucro', 'metaMargem', 'metaRetorno', 'referencia', 'impostoPresetId', 'impostoNome', 'impostoCnpj', 'impostoAliquota', 'impostoBase', 'valorNota', 'impostosExtras', 'despesas', 'configs'])
-        && item.marketplace in ['shopee', 'mercadolivre', 'tiktok', 'shein', 'temu', 'magalu']
-        && texto(item.nomeProduto, 160)
-        && (item.produtoId == null || texto(item.produtoId, 80))
-        && numeroOuNulo(item.custoOrigem)
-        && texto(item.custoUnitario, 40)
-        && texto(item.quantidade, 20)
-        && texto(item.embalagemKit, 40)
-        && texto(item.descontoLoja, 20)
-        && texto(item.descontoPlataforma, 20)
-        && texto(item.precoAnuncio, 40)
-        && texto(item.metaLucro, 40)
-        && texto(item.metaMargem, 20)
-        && texto(item.metaRetorno, 20)
-        && item.referencia in ['lucro', 'margem', 'retorno']
-        && (item.impostoPresetId == null || texto(item.impostoPresetId, 80))
-        && texto(item.impostoNome, 80)
-        && texto(item.impostoCnpj, 14)
-        && texto(item.impostoAliquota, 20)
-        && item.impostoBase in ['venda', 'nota']
-        && texto(item.valorNota, 40)
-        && item.impostosExtras is list
-        && item.impostosExtras.size() <= 10
-        && item.despesas is list
-        && item.despesas.size() <= 20
-        && item.configs is map
-        && item.configs.keys().hasOnly(['shopee', 'ml', 'tiktok', 'shein', 'temu', 'magalu']);
+        && item.keys().hasOnly(['shopee', 'ml', 'tiktok', 'shein', 'temu', 'magalu']);
     }
 
     function formularioValido(item) {
@@ -283,78 +172,26 @@ service cloud.firestore {
         && texto(item.impostoAliquota, 20)
         && item.impostoBase in ['venda', 'nota']
         && texto(item.valorNota, 40)
-        && listaImpostosValida(item.impostosExtras)
-        && listaDespesasValida(item.despesas)
-        && configsValidas(item.configs);
-    }
-
-    function impostoNumeroValido(item) {
-      return item is map
-        && item.keys().hasOnly(['id', 'nome', 'aliquota'])
-        && textoCheio(item.id, 80)
-        && texto(item.nome, 80)
-        && item.aliquota is number
-        && item.aliquota >= 0
-        && item.aliquota < 100;
-    }
-
-    function listaImpostosNumero(lista) {
-      return lista is list
-        && lista.size() <= 10
-        && (lista.size() < 1 || impostoNumeroValido(lista[0]))
-        && (lista.size() < 2 || impostoNumeroValido(lista[1]))
-        && (lista.size() < 3 || impostoNumeroValido(lista[2]))
-        && (lista.size() < 4 || impostoNumeroValido(lista[3]))
-        && (lista.size() < 5 || impostoNumeroValido(lista[4]))
-        && (lista.size() < 6 || impostoNumeroValido(lista[5]))
-        && (lista.size() < 7 || impostoNumeroValido(lista[6]))
-        && (lista.size() < 8 || impostoNumeroValido(lista[7]))
-        && (lista.size() < 9 || impostoNumeroValido(lista[8]))
-        && (lista.size() < 10 || impostoNumeroValido(lista[9]));
-    }
-
-    function presetValido(item) {
-      return item is map
-        && item.keys().hasOnly(['id', 'nome', 'cnpj', 'aliquota', 'base'])
-        && textoCheio(item.id, 80)
-        && texto(item.nome, 80)
-        && texto(item.cnpj, 14)
-        && item.aliquota is number
-        && item.aliquota >= 0
-        && item.aliquota < 100
-        && item.base in ['venda', 'nota'];
-    }
-
-    // Listas só por tamanho/chaves: unrolar presetValido/tipoImpostoSalvoValido
-    // estourou o orçamento das rules e negava catálogo com 3+ presets.
-    function listaPresetsValida(lista) {
-      return lista is list
-        && lista.size() <= 15
-        && lista.size() > 0
-        && lista[0] is map
-        && lista[0].keys().hasOnly(['id', 'nome', 'cnpj', 'aliquota', 'base']);
-    }
-
-    function listaTiposImpostoValida(lista) {
-      return lista is list && lista.size() <= 30;
+        && configsValidas(item.configs)
+        && listaAte(item.impostosExtras, 10)
+        && listaAte(item.despesas, 20);
     }
 
     function preferenciasValidas(item) {
       return item is map
         && item.keys().hasOnly(['configs', 'impostoNome', 'impostoCnpj', 'impostoAliquota', 'impostoBase', 'presetsImposto', 'tiposImposto'])
-        && item.configs is map
-        && item.configs.keys().hasOnly(['shopee', 'ml', 'tiktok', 'shein', 'temu', 'magalu'])
+        && configsValidas(item.configs)
         && texto(item.impostoNome, 80)
         && texto(item.impostoCnpj, 14)
         && texto(item.impostoAliquota, 20)
         && item.impostoBase in ['venda', 'nota']
         && listaPresetsValida(item.presetsImposto)
-        && listaTiposImpostoValida(item.tiposImposto);
+        && listaAte(item.tiposImposto, 30);
     }
 
     function estadoValido() {
       return request.resource.data.keys().hasOnly(['formulario', 'preferencias', 'atualizadoEm'])
-        && formularioLeve(request.resource.data.formulario)
+        && formularioValido(request.resource.data.formulario)
         && preferenciasValidas(request.resource.data.preferencias)
         && request.resource.data.atualizadoEm == request.time;
     }
@@ -366,18 +203,16 @@ service cloud.firestore {
         && textoCheio(data.id, 80)
         && textoCheio(data.nome, 160)
         && data.modo in ['fabricacao', 'revenda', 'ambos']
-        && listaCustoValida(data.materiais)
+        && listaAte(data.materiais, 20)
         && naoNegativo(data.aquisicao)
-        && listaCustoValida(data.outros)
-        && data.perda is number
-        && data.perda >= 0
-        && data.perda < 100
+        && listaAte(data.outros, 20)
+        && percentual(data.perda)
         && naoNegativo(data.embalagem)
         && naoNegativo(data.custoUnitario)
         && (!('impostoPresetId' in data) || textoCheio(data.impostoPresetId, 80))
         && (!('impostoNome' in data) || texto(data.impostoNome, 80))
         && (!('impostoCnpj' in data) || texto(data.impostoCnpj, 14))
-        && (!('impostoAliquota' in data) || (data.impostoAliquota is number && data.impostoAliquota >= 0 && data.impostoAliquota < 100))
+        && (!('impostoAliquota' in data) || percentual(data.impostoAliquota))
         && (!('impostoBase' in data) || data.impostoBase in ['venda', 'nota'])
         && (!('valorNota' in data) || naoNegativo(data.valorNota))
         && (!('impostosExtras' in data) || listaImpostosNumero(data.impostosExtras))

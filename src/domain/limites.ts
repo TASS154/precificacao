@@ -209,8 +209,27 @@ export function resumoValido(resumo: Dados): boolean {
 export function problemaDasPreferencias(dados: Dados): string | null {
   const presets = lista(dados.presetsImposto);
   if (!presets || !presets.length || presets.length > LIMITES.presets) return `entre 1 e ${LIMITES.presets} empresas salvas`;
+  for (const item of presets) {
+    const preset = item as Dados;
+    if (
+      !preset ||
+      !ehTexto(preset.id, LIMITES.id, true) ||
+      !ehTexto(preset.nome, LIMITES.nomeImposto) ||
+      !ehTexto(preset.cnpj, LIMITES.cnpj) ||
+      !ehPercentual(preset.aliquota) ||
+      !["venda", "nota"].includes(preset.base as string)
+    ) {
+      return `empresa salva “${String(preset?.nome ?? "")}” inválida`;
+    }
+  }
   const tipos = lista(dados.tiposImposto);
   if (!tipos || tipos.length > LIMITES.tipos) return `até ${LIMITES.tipos} tipos de imposto`;
+  for (const item of tipos) {
+    const tipo = item as Dados;
+    if (!tipo || !ehTexto(tipo.nome, LIMITES.nomeImposto, true) || !ehPercentual(tipo.aliquota)) {
+      return `tipo de imposto “${String(tipo?.nome ?? "")}” inválido`;
+    }
+  }
   if (!ehTexto(dados.impostoNome, LIMITES.nomeImposto) || !ehTexto(dados.impostoCnpj, LIMITES.cnpj) || !ehTexto(dados.impostoAliquota, LIMITES.valorCurto)) {
     return "imposto padrão inválido";
   }
