@@ -30,6 +30,7 @@ export function Menu({
   onExcluirPreset,
   onAtualizarTipo,
   onExcluirTipo,
+  onImportarAntigo,
 }: {
   aberto: boolean;
   produtos: Produto[];
@@ -52,7 +53,11 @@ export function Menu({
   onExcluirPreset: (id: string) => void;
   onAtualizarTipo: (tipo: TipoImpostoSalvo) => void;
   onExcluirTipo: (nome: string) => void;
+  /** IMPORTAR_CATALOGO_ANTIGO: some do menu quando não é passado. */
+  onImportarAntigo?: () => Promise<string>;
 }) {
+  const [importando, setImportando] = useState(false);
+  const [resultadoImportacao, setResultadoImportacao] = useState("");
   const [vista, setVista] = useState<Vista>("inicio");
   const [confirmar, setConfirmar] = useState<string | null>(null);
   const [editandoTipo, setEditandoTipo] = useState<string | null>(null);
@@ -187,6 +192,33 @@ export function Menu({
             >
               Abrir lista completa
             </button>
+            {onImportarAntigo ? (
+              <div className="menu-importar">
+                <button
+                  type="button"
+                  className="secundario"
+                  disabled={importando}
+                  onClick={async () => {
+                    setImportando(true);
+                    setResultadoImportacao("");
+                    try {
+                      setResultadoImportacao(await onImportarAntigo());
+                    } catch {
+                      setResultadoImportacao("Não foi possível ler o catálogo antigo. Tente de novo.");
+                    } finally {
+                      setImportando(false);
+                    }
+                  }}
+                >
+                  {importando ? "Importando…" : "Importar catálogo antigo"}
+                </button>
+                <p className="nota">
+                  Traz para a sua conta os produtos da lista que era compartilhada por todos. Produtos com o mesmo
+                  identificador que você já tem não são substituídos.
+                </p>
+                {resultadoImportacao ? <p className="apoio" role="status">{resultadoImportacao}</p> : null}
+              </div>
+            ) : null}
           </div>
         ) : null}
 

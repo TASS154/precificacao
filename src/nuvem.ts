@@ -3,7 +3,6 @@ import {
   doc,
   getDoc,
   getDocs,
-  serverTimestamp,
   setDoc,
   Timestamp,
   writeBatch,
@@ -12,8 +11,7 @@ import {
 import type { BancoLocal, Produto, SimulacaoSalva } from "./domain/types";
 import { problemaDaSimulacao, problemaDasPreferencias, problemaDoFormulario, problemaDoProduto } from "./domain/limites";
 import { formularioCompleto, preferenciasCompletas } from "./storage";
-import { idDoNome } from "./visitante";
-import { db } from "./firebase";
+import { db, garantirUsuario } from "./firebase";
 import {
   comCarimboEstado,
   comCarimboProduto,
@@ -24,9 +22,22 @@ import {
   simulacaoParaNuvem,
 } from "./nuvemDados";
 
-const COLECAO = "precificacao";
-const DOC = "catalogo";
+// Cada pessoa (usuário anônimo do Firebase Auth) tem os próprios dados:
+//   usuarios/{uid}/estado/atual       formulário e preferências
+//   usuarios/{uid}/produtos/{id}
+//   usuarios/{uid}/simulacoes/{id}
+// O catálogo antigo, compartilhado, fica em precificacao/catalogo e só é lido
+// pelo botão "Importar catálogo antigo" (src/flags.ts).
+const USUARIOS = "usuarios";
+const CATALOGO_ANTIGO = ["precificacao", "catalogo"] as const;
 
+function refEstado(uid: string) {
+  return doc(db, USUARIOS, uid, "estado", "atual");
+}
+
+function refColecao(uid: string, nome: "produtos" | "simulacoes") {
+  return collection(db, USUARIOS, uid, nome);
+}
 function iso(valor: unknown, reserva: string): string {
   if (valor instanceof Timestamp) return valor.toDate().toISOString();
   return typeof valor === "string" && valor ? valor : reserva;
@@ -51,13 +62,11 @@ export interface CargaNuvem {
 
 /** null = não há catálogo na nuvem. Lança erro se a leitura falhar. */
 export async function carregarNuvem(): Promise<CargaNuvem | null> {
-  const estado = await getDoc(doc(db, COLECAO, DOC));
+  const uid = await garantirUsuario();
+  const estado = await getDoc(refEstado(uid));
   if (!estado.exists()) return null;
   const dados = estado.data();
-  const [produtos, simulacoes] = await Promise.all([
-    getDocs(collection(db, COLECAO, DOC, "produtos")),
-    getDocs(collection(db, COLECAO, DOC, "simulacoes")),
-  ]);
+  const [produtos, simulacoes] = await Promise.all([getDocs(refColecao(uid, "produtos")), getDocs(refColecao(uid, "simulacoes"))]);
   return {
     banco: {
       formulario: formularioCompleto(dados.formulario),
@@ -71,11 +80,12 @@ export async function carregarNuvem(): Promise<CargaNuvem | null> {
 }
 
 async function espelharColecao(
+  uid: string,
   nome: "produtos" | "simulacoes",
   documentos: { id: string; dados: DocumentData }[],
   preservar: Set<string>,
 ) {
-  const referencia = collection(db, COLECAO, DOC, nome);
+  const referencia = refColecao(uid, nome);
   const atual = await getDocs(referencia);
   // Itens ignorados por estarem fora do limite continuam existindo no aparelho:
   // a versão antiga na nuvem não pode ser apagada por causa deles.
@@ -95,19 +105,18 @@ async function espelharColecao(
   if (operacoes) await lote.commit();
 }
 
-export async function nomeJaApresentado(nome: string): Promise<boolean> {
-  const snap = await getDoc(doc(db, COLECAO, DOC, "visitantes", idDoNome(nome)));
-  return snap.exists();
-}
-
-export async function registrarApresentacao(nome: string) {
-  const referencia = doc(db, COLECAO, DOC, "visitantes", idDoNome(nome));
-  const snap = await getDoc(referencia);
-  if (snap.exists()) return;
-  await setDoc(referencia, { nome: nome.trim(), criadoEm: serverTimestamp() });
+/**
+ * Produtos do catálogo antigo, compartilhado entre todos (precificacao/catalogo).
+ * Só leitura: quem decide trazer é o usuário, pelo botão de importação.
+ */
+export async function lerCatalogoAntigo(): Promise<Produto[]> {
+  await garantirUsuario();
+  const snap = await getDocs(collection(db, ...CATALOGO_ANTIGO, "produtos"));
+  return snap.docs.map((item) => produtoDe(item.id, item.data()));
 }
 
 export async function salvarNuvem(banco: BancoLocal) {
+  const uid = await garantirUsuario();
   const estado = estadoParaNuvem(banco);
   const produtos = banco.produtos.flatMap((produto) => {
     const dados = produtoParaNuvem(produto);
@@ -145,10 +154,10 @@ export async function salvarNuvem(banco: BancoLocal) {
   if (motivoEstado) {
     ignorados.push({ tipo: "formulário", nome: "calculadora atual", motivo: motivoEstado });
   } else {
-    await setDoc(doc(db, COLECAO, DOC), comCarimboEstado(estado));
+    await setDoc(refEstado(uid), comCarimboEstado(estado));
   }
-  await espelharColecao("produtos", produtosOk, produtosPreservados);
-  await espelharColecao("simulacoes", simulacoesOk, simulacoesPreservadas);
+  await espelharColecao(uid, "produtos", produtosOk, produtosPreservados);
+  await espelharColecao(uid, "simulacoes", simulacoesOk, simulacoesPreservadas);
   return { ignorados };
 }
 

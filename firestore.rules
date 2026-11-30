@@ -1,7 +1,17 @@
 rules_version = '2';
 // ===============================================================
+// ETAPA A da migração para dados por usuário (docs/migracao.md):
+// usuarios/{uid}/... liberado só para o dono (login anônimo) e o caminho
+// antigo precificacao/catalogo mantido como estava. A etapa B está em
+// firestore.rules.etapa-b.
+// ===============================================================
 // Assumed Data Model
 // ===============================================================
+//
+// usuarios/{uid}/estado/atual       → mesmo formato de precificacao/catalogo
+// usuarios/{uid}/produtos/{id}      → mesmo formato de .../catalogo/produtos
+// usuarios/{uid}/simulacoes/{id}    → mesmo formato de .../catalogo/simulacoes
+// Leitura e escrita só com request.auth.uid == uid.
 //
 // Collection: precificacao
 // Document ID: catalogo (único, sem login)
@@ -244,6 +254,37 @@ service cloud.firestore {
         && resumoValido(data.resumo);
     }
 
+    function dono(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // ---------- dados de cada pessoa (login anônimo) ----------
+    match /usuarios/{uid} {
+      match /estado/{estadoId} {
+        allow read: if dono(uid);
+        allow create, update: if dono(uid) && estadoId == 'atual' && estadoValido();
+        allow delete: if false;
+      }
+
+      match /produtos/{produtoId} {
+        allow read, delete: if dono(uid);
+        allow create: if dono(uid) && produtoValido(produtoId);
+        allow update: if dono(uid) && produtoValido(produtoId) && request.resource.data.id == resource.data.id;
+      }
+
+      match /simulacoes/{simulacaoId} {
+        allow read, delete: if dono(uid);
+        allow create: if dono(uid) && simulacaoValida(simulacaoId);
+        allow update: if dono(uid)
+          && simulacaoValida(simulacaoId)
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.criadaEm == resource.data.criadaEm;
+      }
+    }
+
+    // ---------- CAMINHO ANTIGO ----------
+    // Etapa A da migração (docs/migracao.md): mantido exatamente como estava,
+    // para o app publicado antes da migração continuar funcionando.
     match /precificacao/catalogo {
       allow read: if true;
       allow create, update: if estadoValido();

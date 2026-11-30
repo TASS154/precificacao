@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:emulador": "firebase emulators:exec --only firestore,auth --project ak-reis-prime \"vite --mode emulador --port 5174 --strictPort\"",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "test:rules": "firebase emulators:exec --only firestore --project demo-precificar \"vitest run --config vitest.rules.config.ts\"",

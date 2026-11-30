@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ModoCusto } from "../domain/types";
-import { guardarVisitanteLocal, visitanteLocal } from "../visitante";
+import { marcarTutorialVisto, tutorialVisto } from "../tutorial";
 import { type Aba } from "./Abas";
 
 type ParteGuardar = "item" | "item-imposto" | "empresa";
@@ -255,8 +255,7 @@ export function Tutorial({
   const atual = PASSOS[passo] ?? null;
 
   useEffect(() => {
-    if (visitanteLocal()) return;
-    guardarVisitanteLocal("Convidado");
+    if (!tutorialVisto()) marcarTutorialVisto();
   }, []);
 
   useEffect(() => {

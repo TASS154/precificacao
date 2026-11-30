@@ -17,9 +17,10 @@ import type { BancoLocal, Cotacao, Formulario, ModoCusto, Preferencias, PresetIm
 import { parseNumero } from "../domain/money";
 import { resumoDaCotacao, resumoValido } from "../domain/limites";
 import { mesclarBancos } from "../domain/mescla";
-import { carregarNuvem, salvarNuvem, textoIgnorados } from "../nuvem";
+import { IMPORTAR_CATALOGO_ANTIGO } from "../flags";
+import { carregarNuvem, lerCatalogoAntigo, salvarNuvem, textoIgnorados } from "../nuvem";
 import { carregarBanco, formularioCompleto, persistirBanco } from "../storage";
-import { visitanteLocal } from "../visitante";
+import { tutorialVisto } from "../tutorial";
 import { type Aba } from "./Abas";
 import { Custo, previaDoRascunho, produtoDoRascunho, rascunhoDoProduto, rascunhoVazio, type RascunhoCusto } from "./Custo";
 import { Galeria, GuardarProduto } from "./Galeria";
@@ -34,7 +35,7 @@ export function App() {
   const [versao, setVersao] = useState(0);
   const [avisoSalvo, setAvisoSalvo] = useState("");
   const [avisoSaindo, setAvisoSaindo] = useState(false);
-  const [menuAberto, setMenuAberto] = useState(() => visitanteLocal() == null);
+  const [menuAberto, setMenuAberto] = useState(() => !tutorialVisto());
   const [tourAlvo, setTourAlvo] = useState<string | null>(null);
   const [parteTour, setParteTour] = useState<"item" | "item-imposto" | "empresa" | null>(null);
   const [tourGuardar, setTourGuardar] = useState(false);
@@ -318,6 +319,19 @@ export function App() {
           return { ...atual, simulacoes };
         }),
     });
+  }
+
+  // IMPORTAR_CATALOGO_ANTIGO
+  async function importarCatalogoAntigo(): Promise<string> {
+    const antigos = await lerCatalogoAntigo();
+    const existentes = new Set(bancoRef.current.produtos.map((item) => item.id));
+    const novos = antigos.filter((item) => !existentes.has(item.id));
+    if (!novos.length) return antigos.length ? "Você já tem todos os produtos do catálogo antigo." : "O catálogo antigo está vazio.";
+    setBanco((atual) => {
+      const ids = new Set(atual.produtos.map((item) => item.id));
+      return { ...atual, produtos: [...atual.produtos, ...novos.filter((item) => !ids.has(item.id))] };
+    });
+    return `${novos.length} produto(s) importado(s).`;
   }
 
   function editarProduto(produto: Produto) {
@@ -604,6 +618,7 @@ export function App() {
           onExcluirPreset={removerPreset}
           onAtualizarTipo={registrarTipo}
           onExcluirTipo={removerTipo}
+          onImportarAntigo={IMPORTAR_CATALOGO_ANTIGO ? importarCatalogoAntigo : undefined}
         />
       ) : null}
 
