@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { LIMITES } from "../domain/limites";
 import { parseNumero } from "../domain/money";
 
 export function Campo({
@@ -11,6 +12,7 @@ export function Campo({
   inputMode = "decimal",
   hero = false,
   tour,
+  maxLength,
 }: {
   label: string;
   value: string;
@@ -21,14 +23,17 @@ export function Campo({
   inputMode?: "decimal" | "numeric" | "text";
   hero?: boolean;
   tour?: string;
+  /** Padrão: 20 para números. Campos de texto informam o limite das regras. */
+  maxLength?: number;
 }) {
+  const limite = maxLength ?? (inputMode === "text" ? undefined : LIMITES.valorCurto);
   return (
     <label className={hero ? "campo hero" : "campo"} data-tour={tour}>
       <span className="rotulo">
         {label}
         {marca ? <em>{marca}</em> : null}
       </span>
-      <input inputMode={inputMode} value={value} onChange={(evento) => onChange(evento.target.value)} onBlur={onBlur} />
+      <input inputMode={inputMode} value={value} maxLength={limite} onChange={(evento) => onChange(evento.target.value)} onBlur={onBlur} />
       {hint ? <small>{hint}</small> : null}
     </label>
   );
@@ -49,8 +54,7 @@ export function CampoNumero({
   casas?: number;
   vazio?: number | null;
 }) {
-  const textoDe = (numero: number) =>
-    numero.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
+  const textoDe = (numero: number) => numero.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
   const [texto, setTexto] = useState(value == null ? "" : textoDe(value));
   const foco = useRef(false);
 
@@ -64,6 +68,7 @@ export function CampoNumero({
       <input
         inputMode="decimal"
         value={texto}
+        maxLength={LIMITES.valorCurto}
         onFocus={() => {
           foco.current = true;
         }}
@@ -85,15 +90,7 @@ export function CampoNumero({
   );
 }
 
-export function Opcao({
-  ativo,
-  onClick,
-  children,
-}: {
-  ativo: boolean;
-  onClick: () => void;
-  children: string;
-}) {
+export function Opcao({ ativo, onClick, children }: { ativo: boolean; onClick: () => void; children: string }) {
   return (
     <button type="button" className={ativo ? "opcao ativa" : "opcao"} aria-pressed={ativo} onClick={onClick}>
       {children}
@@ -101,15 +98,7 @@ export function Opcao({
   );
 }
 
-export function Check({
-  checked,
-  onChange,
-  children,
-}: {
-  checked: boolean;
-  onChange: (valor: boolean) => void;
-  children: string;
-}) {
+export function Check({ checked, onChange, children }: { checked: boolean; onChange: (valor: boolean) => void; children: string }) {
   return (
     <label className="check">
       <input type="checkbox" checked={checked} onChange={(evento) => onChange(evento.target.checked)} />

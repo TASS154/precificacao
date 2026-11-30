@@ -1,86 +1,8 @@
-import { useEffect, useState } from "react";
 import type { BaseTributavel, ImpostoExtra, PresetImposto, TipoImpostoSalvo } from "../domain/types";
-import {
-  aliquotaDoTipo,
-  digitosCnpj,
-  listaTiposImposto,
-  mascaraCnpj,
-  textoAliquota,
-  tipoDeImposto,
-  type ImpostoEdicao,
-} from "../domain/imposto";
+import { digitosCnpj, mascaraCnpj, textoAliquota, type ImpostoEdicao } from "../domain/imposto";
+import { LIMITES } from "../domain/limites";
 import { Campo } from "./Campo";
-
-export function TipoImposto({
-  nome,
-  tiposSalvos = [],
-  onChange,
-}: {
-  nome: string;
-  tiposSalvos?: TipoImpostoSalvo[];
-  onChange: (nome: string, aliquotaSugerida?: number) => void;
-}) {
-  const opcoes = listaTiposImposto(tiposSalvos);
-  const selecionado = tipoDeImposto(nome, tiposSalvos);
-  const [outro, setOutro] = useState(() => selecionado === "outro");
-  const [rascunho, setRascunho] = useState(() => (selecionado === "outro" ? nome : ""));
-
-  useEffect(() => {
-    const atual = tipoDeImposto(nome, tiposSalvos);
-    setOutro(atual === "outro");
-    if (atual === "outro") setRascunho(nome);
-  }, [nome, tiposSalvos]);
-
-  function confirmarOutro(texto: string) {
-    const limpo = texto.trim();
-    if (!limpo) {
-      onChange("");
-      return;
-    }
-    const sugerida = aliquotaDoTipo(limpo, tiposSalvos);
-    onChange(limpo, sugerida ?? undefined);
-    setOutro(false);
-  }
-
-  return (
-    <>
-      <label className="campo">
-        <span className="rotulo">Tipo de imposto</span>
-        <select
-          value={outro ? "outro" : nome}
-          onChange={(evento) => {
-            if (evento.target.value === "outro") {
-              setOutro(true);
-              setRascunho("");
-              onChange("");
-              return;
-            }
-            setOutro(false);
-            const escolhido = evento.target.value;
-            const sugerida = aliquotaDoTipo(escolhido, tiposSalvos);
-            onChange(escolhido, sugerida ?? undefined);
-          }}
-        >
-          {opcoes.map((tipo) => (
-            <option key={tipo.nome} value={tipo.nome}>
-              {tipo.nome} · {textoAliquota(tipo.aliquota)}%
-            </option>
-          ))}
-          <option value="outro">Outro (criar tipo)</option>
-        </select>
-      </label>
-      {outro ? (
-        <Campo
-          label="Nome do novo tipo"
-          value={rascunho}
-          onChange={setRascunho}
-          inputMode="text"
-          onBlur={() => confirmarOutro(rascunho)}
-        />
-      ) : null}
-    </>
-  );
-}
+import { TipoImposto } from "./TipoImposto";
 
 export function ImpostoEmpresa({
   valor,
@@ -214,6 +136,7 @@ export function ImpostoItem({
               label="Nome do imposto extra"
               value={item.nome}
               inputMode="text"
+              maxLength={LIMITES.nomeImposto}
               onChange={(nome) => extras(valor.extras.map((atual) => (atual.id === item.id ? { ...atual, nome } : atual)))}
             />
             <Campo
@@ -232,10 +155,16 @@ export function ImpostoItem({
       <button
         type="button"
         className="secundario"
-        onClick={() => extras([...valor.extras, { id: crypto.randomUUID(), nome: "", aliquota: "" }])}
+        disabled={valor.extras.length >= LIMITES.impostosExtras}
+        onClick={() => {
+          if (valor.extras.length < LIMITES.impostosExtras) extras([...valor.extras, { id: crypto.randomUUID(), nome: "", aliquota: "" }]);
+        }}
       >
         Adicionar imposto extra
       </button>
+      {valor.extras.length >= LIMITES.impostosExtras ? (
+        <p className="limite-aviso">Limite de {LIMITES.impostosExtras} impostos extras.</p>
+      ) : null}
     </>
   );
 }

@@ -1,10 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { MARKETPLACES } from "../domain/types";
 import { cnpjCompleto, mascaraCnpj, type ImpostoEdicao } from "../domain/imposto";
+import { LIMITES } from "../domain/limites";
 import { formatBRL, formatPercent, parseNumero } from "../domain/money";
 import type { PresetImposto, Produto, SimulacaoSalva, TipoImpostoSalvo } from "../domain/types";
 import { Campo } from "./Campo";
 import { ImpostoEmpresa, ImpostoItem } from "./ImpostoCampos";
+import { useDialogo } from "./useDialogo";
 
 function Modal({
   titulo,
@@ -17,17 +19,13 @@ function Modal({
   children: ReactNode;
   estreito?: boolean;
 }) {
-  useEffect(() => {
-    function aoTeclar(evento: KeyboardEvent) {
-      if (evento.key === "Escape") onFechar();
-    }
-    window.addEventListener("keydown", aoTeclar);
-    return () => window.removeEventListener("keydown", aoTeclar);
-  }, [onFechar]);
+  const dialogo = useDialogo<HTMLDivElement>(onFechar);
 
   return (
     <div className="cortina" onClick={onFechar}>
       <div
+        ref={dialogo}
+        tabIndex={-1}
         className={estreito ? "painel-modal estreito" : "painel-modal"}
         role="dialog"
         aria-modal="true"
@@ -274,7 +272,14 @@ export function GuardarProduto({
             ["empresa", "Imposto da empresa"],
           ] as const
         ).map(([id, rotulo]) => (
-          <button key={id} type="button" role="tab" className={parte === id ? "chip ativo" : "chip"} aria-selected={parte === id} onClick={() => setParte(id)}>
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            className={parte === id ? "chip ativo" : "chip"}
+            aria-selected={parte === id}
+            onClick={() => setParte(id)}
+          >
             {rotulo}
           </button>
         ))}
@@ -282,7 +287,7 @@ export function GuardarProduto({
       <div className="painel-troca" key={parte} data-tour={`guardar-${parte}`}>
         {parte === "item" ? (
           <>
-            <Campo label="Nome do produto" value={nome} onChange={setNome} inputMode="text" />
+            <Campo label="Nome do produto" value={nome} onChange={setNome} inputMode="text" maxLength={LIMITES.nomeProduto} />
             <Campo label="Custo" value={custo} onChange={setCusto} />
           </>
         ) : null}

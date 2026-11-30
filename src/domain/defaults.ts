@@ -78,10 +78,15 @@ export function preferenciasPadrao(): Preferencias {
   };
 }
 
-export const FONTES: Record<
-  Formulario["marketplace"],
-  { status: string; vigencia: string; nota: string }
-> = {
+/**
+ * Data da última conferência das taxas dos seis marketplaces contra as páginas
+ * oficiais (rotina mensal em docs/manutencao.md). Aparece na tela, no bloco
+ * "Taxas e logística". Ao atualizar, mude também o nome do bloco de testes em
+ * src/domain/engine.test.ts ("parâmetros de ...").
+ */
+export const TAXAS_CONFERIDAS_EM = "27/10/2026";
+
+export const FONTES: Record<Formulario["marketplace"], { status: string; vigencia: string; nota: string }> = {
   shopee: {
     status: "Referência",
     vigencia: "Tarifa de outubro de 2026, consulta em 27/10/2026",

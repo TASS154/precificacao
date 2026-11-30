@@ -1,6 +1,7 @@
 import { formatBRL, formatPercent } from "../domain/money";
 import type { Cotacao, Meta, ResultadoIdeal } from "../domain/types";
 import { rotuloMeta, statusDoResultado } from "../domain/engine";
+import { LIMITES, resumoDaCotacao, resumoValido } from "../domain/limites";
 
 export function ResultadoIdealPainel({
   resultado,
@@ -41,7 +42,7 @@ export function ResultadoIdealPainel({
       <Resumo cotacao={cotacao} meta={meta} mostrarPreco={false} />
       {resultado.precoMinimo?.ok ? <Minimo cotacao={resultado.precoMinimo} /> : null}
       <Detalhes cotacao={cotacao} />
-      <Salvar nome={nomeSimulacao} onNome={onNome} onSalvar={onSalvar} />
+      <Salvar nome={nomeSimulacao} onNome={onNome} onSalvar={onSalvar} cotacao={cotacao} />
     </section>
   );
 }
@@ -80,7 +81,7 @@ export function ResultadoLucroPainel({
       {meta ? <p className="meta-usada">Meta informada: {rotuloMeta(meta)}</p> : <p className="meta-usada">Sem meta nesta conta</p>}
       <Resumo cotacao={cotacao} meta={null} mostrarPreco />
       <Detalhes cotacao={cotacao} />
-      <Salvar nome={nomeSimulacao} onNome={onNome} onSalvar={onSalvar} />
+      <Salvar nome={nomeSimulacao} onNome={onNome} onSalvar={onSalvar} cotacao={cotacao} />
     </section>
   );
 }
@@ -154,8 +155,8 @@ function Detalhes({ cotacao }: { cotacao: Cotacao }) {
       <p className="faixa">{cotacao.faixa}</p>
       {cotacao.avisoFaixa ? (
         <p className="aviso-faixa">
-          Limite de {cotacao.avisoFaixa.limite}. Antes: {cotacao.avisoFaixa.taxaAnterior}. Agora: {cotacao.avisoFaixa.taxaNova}. Efeito no lucro:{" "}
-          {formatBRL(cotacao.avisoFaixa.efeitoLucro)}.
+          Limite de {cotacao.avisoFaixa.limite}. Antes: {cotacao.avisoFaixa.taxaAnterior}. Agora: {cotacao.avisoFaixa.taxaNova}. Efeito no
+          lucro: {formatBRL(cotacao.avisoFaixa.efeitoLucro)}.
         </p>
       ) : null}
       <ul className="deducoes">
@@ -180,16 +181,33 @@ function Detalhes({ cotacao }: { cotacao: Cotacao }) {
   );
 }
 
-function Salvar({ nome, onNome, onSalvar }: { nome: string; onNome: (nome: string) => void; onSalvar: () => void }) {
+function Salvar({
+  nome,
+  onNome,
+  onSalvar,
+  cotacao,
+}: {
+  nome: string;
+  onNome: (nome: string) => void;
+  onSalvar: () => void;
+  cotacao: Cotacao;
+}) {
+  const calculoValido = resumoValido({ ...resumoDaCotacao(cotacao) });
   return (
     <div className="salvar">
       <label className="campo">
         <span className="rotulo">Nome da simulação</span>
-        <input value={nome} onChange={(evento) => onNome(evento.target.value)} placeholder="Caderno A5 — Shopee" />
+        <input
+          value={nome}
+          maxLength={LIMITES.nomeSimulacao}
+          onChange={(evento) => onNome(evento.target.value)}
+          placeholder="Caderno A5 — Shopee"
+        />
       </label>
-      <button type="button" className="secundario" onClick={onSalvar} disabled={!nome.trim()}>
+      <button type="button" className="secundario" onClick={onSalvar} disabled={!nome.trim() || !calculoValido}>
         Salvar simulação
       </button>
+      {!calculoValido ? <p className="nota">Este cálculo não deu um valor válido. Revise os campos para salvar.</p> : null}
     </div>
   );
 }

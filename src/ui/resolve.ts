@@ -100,7 +100,11 @@ function campo(valor: number | null): string {
   return valor == null ? "" : textoNumero(valor);
 }
 
-function equivalentesDaMeta(form: Formulario, cotacao: Cotacao, modo: "ideal" | "lucro"): { lucro: number | null; margem: number | null; retorno: number | null } {
+function equivalentesDaMeta(
+  form: Formulario,
+  cotacao: Cotacao,
+  modo: "ideal" | "lucro",
+): { lucro: number | null; margem: number | null; retorno: number | null } {
   if (modo === "ideal") {
     return { lucro: cotacao.lucro, margem: cotacao.margem, retorno: cotacao.retorno };
   }

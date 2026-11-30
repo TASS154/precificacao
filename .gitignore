@@ -8,3 +8,8 @@ firebase-debug.log
 firestore.analysis.md
 .vercel
 .env*.local
+backups/
+firestore-debug.log
+ui-debug.log
+dist-auditoria
+auditoria/

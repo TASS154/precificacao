@@ -1,0 +1,9 @@
+dist
+dist-auditoria
+auditoria
+backups
+public
+package-lock.json
+firestore.rules
+firestore.rules.etapa-b
+*.md

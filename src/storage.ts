@@ -38,9 +38,7 @@ export function preferenciasCompletas(parcial?: Partial<Preferencias>): Preferen
     ...parcial,
     impostoCnpj: parcial?.impostoCnpj ?? base.impostoCnpj,
     impostoBase: parcial?.impostoBase === "nota" ? "nota" : "venda",
-    presetsImposto: (parcial?.presetsImposto?.length ? parcial.presetsImposto : base.presetsImposto).map((item) =>
-      normalizarPreset(item),
-    ),
+    presetsImposto: (parcial?.presetsImposto?.length ? parcial.presetsImposto : base.presetsImposto).map((item) => normalizarPreset(item)),
     tiposImposto: Array.isArray(parcial?.tiposImposto)
       ? parcial.tiposImposto
           .filter((item) => item && typeof item.nome === "string" && typeof item.aliquota === "number")
@@ -76,6 +74,13 @@ export function carregarBanco(): BancoLocal {
   }
 }
 
-export function persistirBanco(banco: BancoLocal) {
-  localStorage.setItem(CHAVE, JSON.stringify(banco));
+/** Grava no aparelho. Devolve false se o localStorage recusar (modo privado, cota cheia). */
+export function persistirBanco(banco: BancoLocal): boolean {
+  try {
+    localStorage.setItem(CHAVE, JSON.stringify(banco));
+    return true;
+  } catch (erro) {
+    console.warn("Não foi possível gravar no aparelho", erro);
+    return false;
+  }
 }
