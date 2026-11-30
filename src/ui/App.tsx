@@ -51,6 +51,7 @@ export function App() {
   // autosave espelharia um aparelho desatualizado e apagaria o catálogo.
   const [nuvem, setNuvem] = useState<"carregando" | "erro" | "pronta">("carregando");
   const nuvemPronta = nuvem === "pronta";
+  const [sincronia, setSincronia] = useState<"salvo" | "salvando" | "offline" | null>(null);
   const [desfazer, setDesfazer] = useState<{ texto: string; acao: () => void } | null>(null);
   const bancoRef = useRef(banco);
   bancoRef.current = banco;
@@ -129,17 +130,35 @@ export function App() {
   useEffect(() => {
     if (!nuvemPronta) return;
     const timer = window.setTimeout(() => {
-      salvarNuvem(banco)
-        .then(({ ignorados }) => {
-          if (ignorados.length) setAvisoSalvo(textoIgnorados(ignorados));
-        })
-        .catch((erro) => {
-          console.error("Falha ao salvar na nuvem", erro);
-          setAvisoSalvo("Não foi possível salvar.");
-        });
+      sincronizar(banco);
     }, 700);
     return () => window.clearTimeout(timer);
   }, [banco, nuvemPronta]);
+
+  // Sem rede o Firestore não rejeita a escrita: ele guarda e espera a conexão
+  // voltar. Por isso "sem conexão" vem do navegador ou da demora, não do erro.
+  function sincronizar(atual: BancoLocal) {
+    setSincronia(navigator.onLine ? "salvando" : "offline");
+    const demora = window.setTimeout(() => setSincronia("offline"), 12000);
+    salvarNuvem(atual)
+      .then(({ ignorados }) => {
+        if (ignorados.length) setAvisoSalvo(textoIgnorados(ignorados));
+        // Só marca "Salvo" se nada mudou enquanto salvava.
+        setSincronia(bancoRef.current === atual ? "salvo" : "salvando");
+      })
+      .catch((erro) => {
+        console.error("Falha ao salvar na nuvem", erro);
+        setSincronia("offline");
+      })
+      .finally(() => window.clearTimeout(demora));
+  }
+
+  useEffect(() => {
+    if (!nuvemPronta) return;
+    const voltar = () => sincronizar(bancoRef.current);
+    window.addEventListener("online", voltar);
+    return () => window.removeEventListener("online", voltar);
+  }, [nuvemPronta]);
 
   function patchForm(updater: (form: Formulario) => Formulario) {
     setBanco((atual) => ({ ...atual, formulario: updater(atual.formulario) }));
@@ -534,6 +553,16 @@ export function App() {
             />
           )}
         </div>
+        {nuvemPronta && sincronia ? (
+          <p className={`sincronia sincronia-${sincronia}`} role="status" aria-live="polite">
+            {sincronia === "salvo" ? "Salvo" : sincronia === "salvando" ? "Salvando…" : "Sem conexão — salvo no aparelho"}
+            {sincronia === "offline" ? (
+              <button type="button" className="texto" onClick={() => sincronizar(bancoRef.current)}>
+                Tentar de novo
+              </button>
+            ) : null}
+          </p>
+        ) : null}
         {nuvem === "erro" ? (
           <div className="aviso-nuvem" role="alert">
             <p>Não foi possível ler os dados da nuvem. Suas mudanças ficam só neste aparelho até a leitura dar certo.</p>

@@ -7,7 +7,9 @@ import {
   Timestamp,
   writeBatch,
   type DocumentData,
+  type WriteBatch,
 } from "firebase/firestore";
+import { assinatura, diferenca, emLotes, type Item } from "./sincronia";
 import type { BancoLocal, Produto, SimulacaoSalva } from "./domain/types";
 import { problemaDaSimulacao, problemaDasPreferencias, problemaDoFormulario, problemaDoProduto } from "./domain/limites";
 import { formularioCompleto, preferenciasCompletas } from "./storage";
@@ -56,53 +58,105 @@ function simulacaoDe(id: string, dados: DocumentData): SimulacaoSalva {
   return simulacao;
 }
 
+
 export interface CargaNuvem {
   banco: BancoLocal;
+}
+
+// ---------- última versão confirmada pela nuvem ----------
+// Guardada em memória (assinatura por item). Cada salvamento grava só o que
+// mudou em relação a ela, sem ler a nuvem de novo. A leitura completa só
+// acontece na abertura (carregarNuvem).
+
+interface Confirmado {
+  uid: string;
+  estado: string | null;
+  produtos: Map<string, string>;
+  simulacoes: Map<string, string>;
+}
+
+let confirmado: Confirmado | null = null;
+
+interface Preparado {
+  estado: ReturnType<typeof estadoParaNuvem>;
+  produtos: Item<Record<string, unknown>>[];
+  simulacoes: Item<{ dados: Record<string, unknown>; criada: Date }>[];
+  produtosMantidos: string[];
+  simulacoesMantidas: string[];
+  motivoEstado: string | null;
+  ignorados: ItemIgnorado[];
+}
+
+/** Monta os documentos e separa os que estão fora dos limites das regras. */
+function preparar(banco: BancoLocal): Preparado {
+  const estado = estadoParaNuvem(banco);
+  const ignorados: ItemIgnorado[] = [];
+  const produtos: Preparado["produtos"] = [];
+  const produtosMantidos: string[] = [];
+  for (const produto of banco.produtos) {
+    const dados = produtoParaNuvem(produto);
+    if (!dados) continue; // sem nome: não vai para a nuvem
+    const motivo = problemaDoProduto(dados);
+    if (motivo) {
+      ignorados.push({ tipo: "produto", nome: produto.nome.trim(), motivo });
+      produtosMantidos.push(produto.id);
+    } else {
+      produtos.push({ id: produto.id, dados });
+    }
+  }
+  const simulacoes: Preparado["simulacoes"] = [];
+  const simulacoesMantidas: string[] = [];
+  for (const simulacao of banco.simulacoes) {
+    const preparada = simulacaoParaNuvem(simulacao);
+    const motivo = problemaDaSimulacao(preparada.dados);
+    if (motivo) {
+      ignorados.push({ tipo: "simulação", nome: simulacao.nome || "sem nome", motivo });
+      simulacoesMantidas.push(simulacao.id);
+    } else {
+      simulacoes.push({ id: simulacao.id, dados: preparada });
+    }
+  }
+  const motivoEstado =
+    problemaDoFormulario(estado.formulario as unknown as Record<string, unknown>, false) ??
+    problemaDasPreferencias(estado.preferencias as unknown as Record<string, unknown>);
+  if (motivoEstado) ignorados.push({ tipo: "formulário", nome: "calculadora atual", motivo: motivoEstado });
+  return { estado, produtos, simulacoes, produtosMantidos, simulacoesMantidas, motivoEstado, ignorados };
+}
+
+// A assinatura da simulação ignora criadaEm (fixo depois de criada).
+const conteudoSimulacao = (item: Item<{ dados: Record<string, unknown> }>) => ({ id: item.id, dados: item.dados.dados });
+
+function confirmarTudo(uid: string, banco: BancoLocal | null) {
+  const novo: Confirmado = { uid, estado: null, produtos: new Map(), simulacoes: new Map() };
+  if (banco) {
+    const p = preparar(banco);
+    novo.estado = assinatura(p.estado);
+    for (const item of p.produtos) novo.produtos.set(item.id, assinatura(item.dados));
+    for (const item of p.simulacoes) novo.simulacoes.set(item.id, assinatura(item.dados.dados));
+  }
+  confirmado = novo;
 }
 
 /** null = não há catálogo na nuvem. Lança erro se a leitura falhar. */
 export async function carregarNuvem(): Promise<CargaNuvem | null> {
   const uid = await garantirUsuario();
   const estado = await getDoc(refEstado(uid));
-  if (!estado.exists()) return null;
+  if (!estado.exists()) {
+    confirmarTudo(uid, null);
+    return null;
+  }
   const dados = estado.data();
   const [produtos, simulacoes] = await Promise.all([getDocs(refColecao(uid, "produtos")), getDocs(refColecao(uid, "simulacoes"))]);
-  return {
-    banco: {
-      formulario: formularioCompleto(dados.formulario),
-      preferencias: preferenciasCompletas(dados.preferencias),
-      produtos: produtos.docs.map((item) => produtoDe(item.id, item.data())),
-      simulacoes: simulacoes.docs
-        .map((item) => simulacaoDe(item.id, item.data()))
-        .sort((a, b) => b.criadaEm.localeCompare(a.criadaEm)),
-    },
+  const banco: BancoLocal = {
+    formulario: formularioCompleto(dados.formulario),
+    preferencias: preferenciasCompletas(dados.preferencias),
+    produtos: produtos.docs.map((item) => produtoDe(item.id, item.data())),
+    simulacoes: simulacoes.docs
+      .map((item) => simulacaoDe(item.id, item.data()))
+      .sort((a, b) => b.criadaEm.localeCompare(a.criadaEm)),
   };
-}
-
-async function espelharColecao(
-  uid: string,
-  nome: "produtos" | "simulacoes",
-  documentos: { id: string; dados: DocumentData }[],
-  preservar: Set<string>,
-) {
-  const referencia = refColecao(uid, nome);
-  const atual = await getDocs(referencia);
-  // Itens ignorados por estarem fora do limite continuam existindo no aparelho:
-  // a versão antiga na nuvem não pode ser apagada por causa deles.
-  const ids = new Set([...documentos.map((item) => item.id), ...preservar]);
-  const lote = writeBatch(db);
-  let operacoes = 0;
-  for (const item of documentos) {
-    lote.set(doc(referencia, item.id), item.dados);
-    operacoes += 1;
-  }
-  atual.forEach((item) => {
-    if (!ids.has(item.id)) {
-      lote.delete(item.ref);
-      operacoes += 1;
-    }
-  });
-  if (operacoes) await lote.commit();
+  confirmarTudo(uid, banco);
+  return { banco };
 }
 
 /**
@@ -115,50 +169,76 @@ export async function lerCatalogoAntigo(): Promise<Produto[]> {
   return snap.docs.map((item) => produtoDe(item.id, item.data()));
 }
 
-export async function salvarNuvem(banco: BancoLocal) {
+/** Contagem do último salvamento (para conferir que só o que mudou foi gravado). */
+export interface ResultadoSalvar {
+  ignorados: ItemIgnorado[];
+  escritas: number;
+}
+
+let fila: Promise<unknown> = Promise.resolve();
+
+/** Salvamentos rodam um de cada vez, na ordem em que foram pedidos. */
+export function salvarNuvem(banco: BancoLocal): Promise<ResultadoSalvar> {
+  const vez = fila.then(() => salvarAgora(banco));
+  fila = vez.catch(() => undefined);
+  return vez;
+}
+
+async function salvarAgora(banco: BancoLocal): Promise<ResultadoSalvar> {
   const uid = await garantirUsuario();
-  const estado = estadoParaNuvem(banco);
-  const produtos = banco.produtos.flatMap((produto) => {
-    const dados = produtoParaNuvem(produto);
-    return dados ? [{ id: produto.id, nome: produto.nome.trim(), dados }] : [];
-  });
-  const simulacoes = banco.simulacoes.map((simulacao) => ({ id: simulacao.id, nome: simulacao.nome, ...simulacaoParaNuvem(simulacao) }));
+  if (!confirmado || confirmado.uid !== uid) confirmado = { uid, estado: null, produtos: new Map(), simulacoes: new Map() };
+  const base = confirmado;
+  const p = preparar(banco);
+  let escritas = 0;
 
-  const ignorados: ItemIgnorado[] = [];
-  const produtosOk: { id: string; dados: DocumentData }[] = [];
-  const produtosPreservados = new Set<string>();
-  for (const item of produtos) {
-    const motivo = problemaDoProduto(item.dados);
-    if (motivo) {
-      ignorados.push({ tipo: "produto", nome: item.nome, motivo });
-      produtosPreservados.add(item.id);
-    } else {
-      produtosOk.push({ id: item.id, dados: comCarimboProduto(item.dados) });
-    }
-  }
-  const simulacoesOk: { id: string; dados: DocumentData }[] = [];
-  const simulacoesPreservadas = new Set<string>();
-  for (const item of simulacoes) {
-    const motivo = problemaDaSimulacao(item.dados);
-    if (motivo) {
-      ignorados.push({ tipo: "simulação", nome: item.nome || "sem nome", motivo });
-      simulacoesPreservadas.add(item.id);
-    } else {
-      simulacoesOk.push({ id: item.id, dados: comCarimboSimulacao(item.dados, item.criada) });
+  if (!p.motivoEstado) {
+    const assinaturaEstado = assinatura(p.estado);
+    if (assinaturaEstado !== base.estado) {
+      await setDoc(refEstado(uid), comCarimboEstado(p.estado));
+      base.estado = assinaturaEstado;
+      escritas += 1;
     }
   }
 
-  const motivoEstado =
-    problemaDoFormulario(estado.formulario as unknown as Record<string, unknown>, false) ??
-    problemaDasPreferencias(estado.preferencias as unknown as Record<string, unknown>);
-  if (motivoEstado) {
-    ignorados.push({ tipo: "formulário", nome: "calculadora atual", motivo: motivoEstado });
-  } else {
-    await setDoc(refEstado(uid), comCarimboEstado(estado));
+  const produtos = diferenca(base.produtos, p.produtos, p.produtosMantidos);
+  const simulacoes = diferenca(
+    base.simulacoes,
+    p.simulacoes.map(conteudoSimulacao),
+    p.simulacoesMantidas,
+  );
+  const criadas = new Map(p.simulacoes.map((item) => [item.id, item.dados.criada]));
+
+  type Operacao = { aplicar: (lote: WriteBatch) => void; confirmar: () => void };
+  const operacoes: Operacao[] = [
+    ...produtos.gravar.map((item) => ({
+      aplicar: (lote: WriteBatch) => lote.set(doc(refColecao(uid, "produtos"), item.id), comCarimboProduto(item.dados)),
+      confirmar: () => base.produtos.set(item.id, assinatura(item.dados)),
+    })),
+    ...produtos.apagar.map((id) => ({
+      aplicar: (lote: WriteBatch) => lote.delete(doc(refColecao(uid, "produtos"), id)),
+      confirmar: () => base.produtos.delete(id),
+    })),
+    ...simulacoes.gravar.map((item) => ({
+      aplicar: (lote: WriteBatch) =>
+        lote.set(doc(refColecao(uid, "simulacoes"), item.id), comCarimboSimulacao(item.dados, criadas.get(item.id) ?? new Date())),
+      confirmar: () => base.simulacoes.set(item.id, assinatura(item.dados)),
+    })),
+    ...simulacoes.apagar.map((id) => ({
+      aplicar: (lote: WriteBatch) => lote.delete(doc(refColecao(uid, "simulacoes"), id)),
+      confirmar: () => base.simulacoes.delete(id),
+    })),
+  ];
+
+  for (const parte of emLotes(operacoes, 400)) {
+    const lote = writeBatch(db);
+    for (const operacao of parte) operacao.aplicar(lote);
+    await lote.commit();
+    for (const operacao of parte) operacao.confirmar();
+    escritas += parte.length;
   }
-  await espelharColecao(uid, "produtos", produtosOk, produtosPreservados);
-  await espelharColecao(uid, "simulacoes", simulacoesOk, simulacoesPreservadas);
-  return { ignorados };
+
+  if (import.meta.env.DEV) console.debug(`[nuvem] salvamento: ${escritas} escrita(s), 0 leitura(s)`);
+  return { ignorados: p.ignorados, escritas };
 }
 
 export interface ItemIgnorado {

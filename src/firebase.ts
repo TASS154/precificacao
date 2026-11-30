@@ -13,6 +13,18 @@ const firebaseConfig = {
 };
 
 export const firebaseApp = initializeApp(firebaseConfig);
+// persistentLocalCache (cache do Firestore em IndexedDB) fica DESLIGADO, de
+// propósito (Fase 4, 11/2026):
+//   - O app já guarda uma cópia completa no aparelho (localStorage, storage.ts)
+//     e mescla com a nuvem ao abrir. Um segundo cache não acrescenta nada.
+//   - Com o cache, getDoc/getDocs sem rede devolvem dados do cache em vez de
+//     falhar. A abertura trataria uma cópia velha como "leitura da nuvem
+//     bem-sucedida" e anularia a proteção da Fase 1 (só sincronizar depois de
+//     ler a nuvem de verdade).
+//   - Escritas feitas sem rede já ficam na fila em memória do SDK e saem
+//     quando a conexão volta; o indicador mostra "Sem conexão — salvo no aparelho".
+//   - Com várias abas, o cache exige persistentMultipleTabManager, mais um
+//     ponto de falha (IndexedDB bloqueado em modo privado de alguns navegadores).
 export const db = getFirestore(firebaseApp);
 export const auth = getAuth(firebaseApp);
 
