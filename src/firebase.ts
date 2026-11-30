@@ -1,6 +1,7 @@
 import { initializeApp } from "firebase/app";
-import { connectAuthEmulator, getAuth, signInAnonymously } from "firebase/auth";
+import { connectAuthEmulator, getAuth, signInAnonymously, signOut } from "firebase/auth";
 import { connectFirestoreEmulator, getFirestore } from "firebase/firestore";
+import { sessaoInvalida } from "./sessao";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDLWFQbzx9cR8-avRx9mjZP--qMWELN30w",
@@ -45,7 +46,19 @@ export function garantirUsuario(): Promise<string> {
   if (!pedido) {
     pedido = (async () => {
       await auth.authStateReady();
-      if (auth.currentUser) return auth.currentUser.uid;
+      const atual = auth.currentUser;
+      if (atual) {
+        try {
+          // Confere se a sessão salva ainda vale (usuário pode ter sido apagado
+          // no console ou revogado). Sem isso o app ficaria preso no aviso de
+          // erro, porque "Tentar de novo" reusaria a mesma sessão inválida.
+          await atual.getIdToken();
+          return atual.uid;
+        } catch (erro) {
+          if (!sessaoInvalida(erro)) throw erro; // erro de rede: mantém o usuário
+          await signOut(auth);
+        }
+      }
       const credencial = await signInAnonymously(auth);
       return credencial.user.uid;
     })().catch((erro) => {
