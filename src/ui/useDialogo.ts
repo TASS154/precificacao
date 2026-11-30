@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 
-const FOCAVEIS = 'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+const FOCAVEIS =
+  'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 
 /**
  * Comportamento de diálogo modal: foco entra no diálogo, Tab e Shift+Tab
@@ -22,8 +23,7 @@ export function useDialogo<T extends HTMLElement>(onFechar: () => void, ativo = 
     const caixa = ref.current;
     if (!ativo || !caixa) return;
     const anterior = anteriorRef.current;
-    const focaveis = () =>
-      [...caixa.querySelectorAll<HTMLElement>(FOCAVEIS)].filter((el) => el.getClientRects().length > 0);
+    const focaveis = () => [...caixa.querySelectorAll<HTMLElement>(FOCAVEIS)].filter((el) => el.getClientRects().length > 0);
 
     if (!caixa.contains(document.activeElement)) (focaveis()[0] ?? caixa).focus();
 

@@ -1,11 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-  assertFails,
-  assertSucceeds,
-  initializeTestEnvironment,
-  type RulesTestEnvironment,
-} from "@firebase/rules-unit-testing";
+import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from "@firebase/rules-unit-testing";
 import { doc, setDoc, type Firestore } from "firebase/firestore";
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 import { formularioPadrao, preferenciasPadrao } from "../../src/domain/defaults";
@@ -43,7 +38,8 @@ beforeEach(async () => {
 
 const linhas = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `l${i}`, descricao: `Material ${i}`, valor: 1.5 }));
 const extrasNumero = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `x${i}`, nome: `Imposto ${i}`, aliquota: 1 }));
-const extrasTexto = (n: number): ImpostoExtra[] => Array.from({ length: n }, (_, i) => ({ id: `e${i}`, nome: `Extra ${i}`, aliquota: "1,5" }));
+const extrasTexto = (n: number): ImpostoExtra[] =>
+  Array.from({ length: n }, (_, i) => ({ id: `e${i}`, nome: `Extra ${i}`, aliquota: "1,5" }));
 const despesas = (n: number): Despesa[] =>
   Array.from({ length: n }, (_, i) => ({
     id: `d${i}`,
@@ -194,9 +190,7 @@ describe("simulações", () => {
   });
 
   it("aceita margem e retorno null", async () => {
-    await assertSucceeds(
-      gravarSimulacao(simulacao(), (d) => ({ ...d, resumo: { ...(d.resumo as object), margem: null, retorno: null } })),
-    );
+    await assertSucceeds(gravarSimulacao(simulacao(), (d) => ({ ...d, resumo: { ...(d.resumo as object), margem: null, retorno: null } })));
   });
 
   it("nega nome com 161 caracteres", async () => {

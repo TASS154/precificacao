@@ -139,10 +139,7 @@ describe("parâmetros de 27/10/2026", () => {
 
 describe("preço ideal, kits e metas", () => {
   it("encontra o preço da Shopee para R$ 2 de lucro e confirma nos centavos", () => {
-    const resultado = calcularPrecoIdeal(
-      entradaBase({ marketplace: "shopee", custoUnitario: 10 }),
-      { tipo: "lucro", valor: 2 },
-    );
+    const resultado = calcularPrecoIdeal(entradaBase({ marketplace: "shopee", custoUnitario: 10 }), { tipo: "lucro", valor: 2 });
     expect(resultado.ok).toBe(true);
     expect(resultado.cotacao?.precoEfetivo).toBe(23.24);
     expect(resultado.cotacao?.lucro).toBeGreaterThanOrEqual(2);
@@ -152,10 +149,10 @@ describe("preço ideal, kits e metas", () => {
   });
 
   it("sobe o preço de anúncio para a meta sobreviver ao desconto da loja", () => {
-    const resultado = calcularPrecoIdeal(
-      entradaBase({ marketplace: "shopee", custoUnitario: 10, descontoLoja: 10 }),
-      { tipo: "lucro", valor: 2 },
-    );
+    const resultado = calcularPrecoIdeal(entradaBase({ marketplace: "shopee", custoUnitario: 10, descontoLoja: 10 }), {
+      tipo: "lucro",
+      valor: 2,
+    });
     expect(resultado.ok).toBe(true);
     expect(resultado.cotacao?.precoAnuncio).toBe(25.82);
     expect(resultado.cotacao?.precoEfetivo).toBe(23.24);
@@ -163,10 +160,10 @@ describe("preço ideal, kits e metas", () => {
   });
 
   it("recusa desconto de 100% na busca do preço original", () => {
-    const resultado = calcularPrecoIdeal(
-      entradaBase({ marketplace: "shopee", custoUnitario: 10, descontoLoja: 100 }),
-      { tipo: "lucro", valor: 2 },
-    );
+    const resultado = calcularPrecoIdeal(entradaBase({ marketplace: "shopee", custoUnitario: 10, descontoLoja: 100 }), {
+      tipo: "lucro",
+      valor: 2,
+    });
     expect(resultado.ok).toBe(false);
     expect(resultado.motivos[0]).toMatch(/100%/);
   });
@@ -178,9 +175,7 @@ describe("preço ideal, kits e metas", () => {
   });
 
   it("cobra uma tarifa só, mesmo com 20 peças no kit", () => {
-    const cotacao = cotar(
-      entradaBase({ marketplace: "shopee", precoEfetivo: 50, precoAnuncio: 50, custoUnitario: 1, quantidade: 20 }),
-    );
+    const cotacao = cotar(entradaBase({ marketplace: "shopee", precoEfetivo: 50, precoAnuncio: 50, custoUnitario: 1, quantidade: 20 }));
     expect(linha("tarifa", cotacao)).toBe(4.5);
     expect(cotacao.custoKit).toBe(20);
     expect(cotacao.lucro).toBe(11);
@@ -193,10 +188,7 @@ describe("preço ideal, kits e metas", () => {
   });
 
   it("encontra o preço no Mercado Livre respeitando a faixa de envio", () => {
-    const resultado = calcularPrecoIdeal(
-      entradaBase({ marketplace: "mercadolivre", custoUnitario: 10 }),
-      { tipo: "lucro", valor: 2 },
-    );
+    const resultado = calcularPrecoIdeal(entradaBase({ marketplace: "mercadolivre", custoUnitario: 10 }), { tipo: "lucro", valor: 2 });
     expect(resultado.ok).toBe(true);
     expect(resultado.cotacao?.precoEfetivo).toBe(23.71);
     expect(linha("envio", resultado.cotacao!)).toBe(6.85);

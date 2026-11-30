@@ -20,7 +20,8 @@ const PASSOS: Passo[] = [
     modo: "ideal",
     alvo: "modos",
     titulo: "Três contas",
-    texto: "Preço descobre quanto cobrar para sobrar o lucro que você quer. Lucro parte de um preço já publicado e mostra o que resta. Custo junta os gastos de uma unidade.",
+    texto:
+      "Preço descobre quanto cobrar para sobrar o lucro que você quer. Lucro parte de um preço já publicado e mostra o que resta. Custo junta os gastos de uma unidade.",
   },
   {
     modo: "ideal",
@@ -32,7 +33,8 @@ const PASSOS: Passo[] = [
     modo: "ideal",
     alvo: "custo",
     titulo: "Custo e kit",
-    texto: "Custo é o gasto de uma unidade, já com a embalagem dela. Quantidade é quantas peças vão juntas no anúncio. A tarifa da loja continua sendo de um item.",
+    texto:
+      "Custo é o gasto de uma unidade, já com a embalagem dela. Quantidade é quantas peças vão juntas no anúncio. A tarifa da loja continua sendo de um item.",
   },
   {
     modo: "ideal",
@@ -44,13 +46,15 @@ const PASSOS: Passo[] = [
     modo: "ideal",
     alvo: "imposto",
     titulo: "Imposto desta conta",
-    texto: "Escolha o tipo (já vem com uma alíquota sugerida) e ajuste se precisar. Imposto do item e da empresa são independentes; detalhes da empresa ficam no +.",
+    texto:
+      "Escolha o tipo (já vem com uma alíquota sugerida) e ajuste se precisar. Imposto do item e da empresa são independentes; detalhes da empresa ficam no +.",
   },
   {
     modo: "ideal",
     alvo: "taxas",
     titulo: "Taxas da loja",
-    texto: "A tabela da plataforma já entra sozinha. O bloco fica fechado; abra a setinha só se a sua conta tiver outra comissão, tarifa ou frete.",
+    texto:
+      "A tabela da plataforma já entra sozinha. O bloco fica fechado; abra a setinha só se a sua conta tiver outra comissão, tarifa ou frete.",
   },
   {
     modo: "ideal",
@@ -62,19 +66,22 @@ const PASSOS: Passo[] = [
     modo: "ideal",
     alvo: "meta-avancada",
     titulo: "Margem ou retorno",
-    texto: "Margem é a fatia do preço que vira lucro. Retorno compara o lucro com o custo. Use um dos dois quando preferir percentual em vez de reais.",
+    texto:
+      "Margem é a fatia do preço que vira lucro. Retorno compara o lucro com o custo. Use um dos dois quando preferir percentual em vez de reais.",
   },
   {
     modo: "ideal",
     alvo: "promocao",
     titulo: "Descontos",
-    texto: "Desconto da loja sai do seu preço, então o anúncio sobe para a meta continuar valendo. Desconto da plataforma fica anotado e não muda a comissão.",
+    texto:
+      "Desconto da loja sai do seu preço, então o anúncio sobe para a meta continuar valendo. Desconto da plataforma fica anotado e não muda a comissão.",
   },
   {
     modo: "ideal",
     alvo: "despesas",
     titulo: "Gastos à parte",
-    texto: "Ads, afiliados, gestor ou antecipação, se existirem. Cada um pode ser um percentual ou um valor fixo, e você escolhe sobre o que ele incide.",
+    texto:
+      "Ads, afiliados, gestor ou antecipação, se existirem. Cada um pode ser um percentual ou um valor fixo, e você escolhe sobre o que ele incide.",
   },
   {
     modo: "ideal",
@@ -86,7 +93,8 @@ const PASSOS: Passo[] = [
     modo: "ideal",
     alvo: "resultado",
     titulo: "O que aparece",
-    texto: "Preço, repasse da plataforma e lucro ficam separados. Repasse é o que a loja devolve. Lucro ainda tira imposto, produto e gastos pagos por fora.",
+    texto:
+      "Preço, repasse da plataforma e lucro ficam separados. Repasse é o que a loja devolve. Lucro ainda tira imposto, produto e gastos pagos por fora.",
   },
   {
     modo: "lucro",
@@ -164,7 +172,8 @@ const PASSOS: Passo[] = [
     modo: "custo",
     alvo: "composicao",
     titulo: "Como o custo é feito",
-    texto: "Fabricação soma materiais. Revenda usa o preço de compra. Os dois juntos só quando o produto tem componentes e também uma compra. Não conte a mesma peça nas duas partes.",
+    texto:
+      "Fabricação soma materiais. Revenda usa o preço de compra. Os dois juntos só quando o produto tem componentes e também uma compra. Não conte a mesma peça nas duas partes.",
   },
   {
     modo: "custo",
@@ -225,7 +234,8 @@ const PASSOS: Passo[] = [
     modo: "custo",
     alvo: "guardar-empresa",
     titulo: "Imposto da empresa",
-    texto: "Escolha o tipo, o CNPJ se já tiver, a alíquota e se o imposto incide na venda ou na nota. Salvar na lista reaproveita isso em outros itens.",
+    texto:
+      "Escolha o tipo, o CNPJ se já tiver, a alíquota e se o imposto incide na venda ou na nota. Salvar na lista reaproveita isso em outros itens.",
     guardar: "empresa",
   },
 ];
@@ -315,9 +325,7 @@ export function Tutorial({
   }
 
   const cartaoAbaixo = caixa ? caixa.top + caixa.height + 16 + 220 < window.innerHeight : true;
-  const estiloFuro = caixa
-    ? { top: caixa.top - 8, left: caixa.left - 8, width: caixa.width + 16, height: caixa.height + 16 }
-    : undefined;
+  const estiloFuro = caixa ? { top: caixa.top - 8, left: caixa.left - 8, width: caixa.width + 16, height: caixa.height + 16 } : undefined;
 
   return (
     <div className="tour" role="dialog" aria-modal="true" aria-labelledby="tour-titulo" ref={dialogo} tabIndex={-1}>

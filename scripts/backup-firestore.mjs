@@ -13,15 +13,7 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { initializeApp, deleteApp } from "firebase/app";
-import {
-  getFirestore,
-  terminate,
-  doc,
-  getDoc,
-  collection,
-  getDocs,
-  Timestamp,
-} from "firebase/firestore";
+import { getFirestore, terminate, doc, getDoc, collection, getDocs, Timestamp } from "firebase/firestore";
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), "..");
 const COLECAO = "precificacao";

@@ -78,10 +78,7 @@ export function preferenciasPadrao(): Preferencias {
   };
 }
 
-export const FONTES: Record<
-  Formulario["marketplace"],
-  { status: string; vigencia: string; nota: string }
-> = {
+export const FONTES: Record<Formulario["marketplace"], { status: string; vigencia: string; nota: string }> = {
   shopee: {
     status: "Referência",
     vigencia: "Tarifa de outubro de 2026, consulta em 27/10/2026",

@@ -155,8 +155,8 @@ function Detalhes({ cotacao }: { cotacao: Cotacao }) {
       <p className="faixa">{cotacao.faixa}</p>
       {cotacao.avisoFaixa ? (
         <p className="aviso-faixa">
-          Limite de {cotacao.avisoFaixa.limite}. Antes: {cotacao.avisoFaixa.taxaAnterior}. Agora: {cotacao.avisoFaixa.taxaNova}. Efeito no lucro:{" "}
-          {formatBRL(cotacao.avisoFaixa.efeitoLucro)}.
+          Limite de {cotacao.avisoFaixa.limite}. Antes: {cotacao.avisoFaixa.taxaAnterior}. Agora: {cotacao.avisoFaixa.taxaNova}. Efeito no
+          lucro: {formatBRL(cotacao.avisoFaixa.efeitoLucro)}.
         </p>
       ) : null}
       <ul className="deducoes">
@@ -181,7 +181,17 @@ function Detalhes({ cotacao }: { cotacao: Cotacao }) {
   );
 }
 
-function Salvar({ nome, onNome, onSalvar, cotacao }: { nome: string; onNome: (nome: string) => void; onSalvar: () => void; cotacao: Cotacao }) {
+function Salvar({
+  nome,
+  onNome,
+  onSalvar,
+  cotacao,
+}: {
+  nome: string;
+  onNome: (nome: string) => void;
+  onSalvar: () => void;
+  cotacao: Cotacao;
+}) {
   const calculoValido = resumoValido({ ...resumoDaCotacao(cotacao) });
   return (
     <div className="salvar">

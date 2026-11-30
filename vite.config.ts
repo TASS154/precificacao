@@ -50,6 +50,14 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rollupOptions: {
+      output: {
+        // Firebase isolado: só é baixado quando a nuvem é usada (nuvemSobDemanda.ts).
+        manualChunks: (id) => (/node_modules[/\\](firebase|@firebase)[/\\]/.test(id) ? "firebase" : undefined),
+      },
+    },
+  },
   test: {
     environment: "node",
     include: ["src/**/*.test.ts", "tests/*.test.ts"],

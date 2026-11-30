@@ -54,8 +54,7 @@ export function CampoNumero({
   casas?: number;
   vazio?: number | null;
 }) {
-  const textoDe = (numero: number) =>
-    numero.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
+  const textoDe = (numero: number) => numero.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
   const [texto, setTexto] = useState(value == null ? "" : textoDe(value));
   const foco = useRef(false);
 
@@ -91,15 +90,7 @@ export function CampoNumero({
   );
 }
 
-export function Opcao({
-  ativo,
-  onClick,
-  children,
-}: {
-  ativo: boolean;
-  onClick: () => void;
-  children: string;
-}) {
+export function Opcao({ ativo, onClick, children }: { ativo: boolean; onClick: () => void; children: string }) {
   return (
     <button type="button" className={ativo ? "opcao ativa" : "opcao"} aria-pressed={ativo} onClick={onClick}>
       {children}
@@ -107,15 +98,7 @@ export function Opcao({
   );
 }
 
-export function Check({
-  checked,
-  onChange,
-  children,
-}: {
-  checked: boolean;
-  onChange: (valor: boolean) => void;
-  children: string;
-}) {
+export function Check({ checked, onChange, children }: { checked: boolean; onChange: (valor: boolean) => void; children: string }) {
   return (
     <label className="check">
       <input type="checkbox" checked={checked} onChange={(evento) => onChange(evento.target.checked)} />

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { preferenciasPadrao } from "../domain/defaults";
 import {
   aplicarImpostoNoProduto,
@@ -13,18 +13,31 @@ import {
   textoAliquota,
   type ImpostoEdicao,
 } from "../domain/imposto";
-import type { BancoLocal, Cotacao, Formulario, ModoCusto, Preferencias, PresetImposto, Produto, SimulacaoSalva, TipoImpostoSalvo } from "../domain/types";
+import type {
+  BancoLocal,
+  Cotacao,
+  Formulario,
+  ModoCusto,
+  Preferencias,
+  PresetImposto,
+  Produto,
+  SimulacaoSalva,
+  TipoImpostoSalvo,
+} from "../domain/types";
 import { parseNumero } from "../domain/money";
 import { resumoDaCotacao, resumoValido } from "../domain/limites";
 import { mesclarBancos } from "../domain/mescla";
 import { IMPORTAR_CATALOGO_ANTIGO } from "../flags";
-import { carregarNuvem, lerCatalogoAntigo, salvarNuvem, textoIgnorados } from "../nuvem";
+import { carregarNuvem, lerCatalogoAntigo, salvarNuvem, textoIgnorados } from "../nuvemSobDemanda";
 import { carregarBanco, formularioCompleto, persistirBanco } from "../storage";
 import { tutorialVisto } from "../tutorial";
 import { type Aba } from "./Abas";
-import { Custo, previaDoRascunho, produtoDoRascunho, rascunhoDoProduto, rascunhoVazio, type RascunhoCusto } from "./Custo";
-import { Galeria, GuardarProduto } from "./Galeria";
-import { Menu } from "./Menu";
+import { previaDoRascunho, produtoDoRascunho, rascunhoDoProduto, rascunhoVazio, type RascunhoCusto } from "./rascunho";
+const Custo = lazy(() => import("./Custo").then((m) => ({ default: m.Custo })));
+// Modais carregados sob demanda: não entram no JS do primeiro render.
+const Galeria = lazy(() => import("./Galeria").then((m) => ({ default: m.Galeria })));
+const GuardarProduto = lazy(() => import("./Galeria").then((m) => ({ default: m.GuardarProduto })));
+const Menu = lazy(() => import("./Menu").then((m) => ({ default: m.Menu })));
 import { Simulador } from "./Simulador";
 import { textoNumero } from "./resolve";
 
@@ -46,7 +59,19 @@ export function App() {
   const [sentido, setSentido] = useState<"avanca" | "volta">("avanca");
   const [galeriaAberta, setGaleriaAberta] = useState(false);
   const [guardarAberto, setGuardarAberto] = useState(false);
-  const [guardarInicial, setGuardarInicial] = useState({ nome: "", custo: "", imposto: impostoDaEdicao({ impostoPresetId: null, impostoNome: "", impostoCnpj: "", impostoAliquota: "", impostoBase: "venda" as const, valorNota: "", impostosExtras: [] }) });
+  const [guardarInicial, setGuardarInicial] = useState({
+    nome: "",
+    custo: "",
+    imposto: impostoDaEdicao({
+      impostoPresetId: null,
+      impostoNome: "",
+      impostoCnpj: "",
+      impostoAliquota: "",
+      impostoBase: "venda" as const,
+      valorNota: "",
+      impostosExtras: [],
+    }),
+  });
   // "pronta" só depois de uma leitura bem-sucedida da nuvem. Sem isso o
   // autosave espelharia um aparelho desatualizado e apagaria o catálogo.
   const [nuvem, setNuvem] = useState<"carregando" | "erro" | "pronta">("carregando");
@@ -173,11 +198,15 @@ export function App() {
     setRascunho(rascunhoDoProduto(produto));
   }
 
-  function presetDaEdicao(imposto: ImpostoEdicao, preferencias: Preferencias): { preset: PresetImposto; preferencias: Preferencias } | null {
+  function presetDaEdicao(
+    imposto: ImpostoEdicao,
+    preferencias: Preferencias,
+  ): { preset: PresetImposto; preferencias: Preferencias } | null {
     const aliquota = parseNumero(imposto.aliquota);
     if (!imposto.nome.trim() || aliquota == null || aliquota < 0 || aliquota >= 100) return null;
     const existente = preferencias.presetsImposto.find(
-      (item) => item.id === imposto.presetId || item.nome.trim().toLocaleLowerCase("pt-BR") === imposto.nome.trim().toLocaleLowerCase("pt-BR"),
+      (item) =>
+        item.id === imposto.presetId || item.nome.trim().toLocaleLowerCase("pt-BR") === imposto.nome.trim().toLocaleLowerCase("pt-BR"),
     );
     const preset: PresetImposto = {
       id: existente?.id ?? imposto.presetId ?? crypto.randomUUID(),
@@ -302,10 +331,7 @@ export function App() {
     setBanco((atual) => ({
       ...atual,
       produtos: atual.produtos.filter((item) => item.id !== id),
-      formulario:
-        atual.formulario.produtoId === id
-          ? { ...atual.formulario, produtoId: null, custoOrigem: null }
-          : atual.formulario,
+      formulario: atual.formulario.produtoId === id ? { ...atual.formulario, produtoId: null, custoOrigem: null } : atual.formulario,
     }));
     setDesfazer({
       texto: `Produto “${removido.nome}” excluído.`,
@@ -317,7 +343,8 @@ export function App() {
           return {
             ...atual,
             produtos,
-            formulario: eraAtual && atual.formulario.produtoId == null ? { ...atual.formulario, produtoId: id, custoOrigem } : atual.formulario,
+            formulario:
+              eraAtual && atual.formulario.produtoId == null ? { ...atual.formulario, produtoId: id, custoOrigem } : atual.formulario,
           };
         }),
     });
@@ -399,10 +426,7 @@ export function App() {
       return {
         ...atual,
         preferencias: { ...atual.preferencias, presetsImposto: presets },
-        formulario:
-          atual.formulario.impostoPresetId === id
-            ? { ...atual.formulario, impostoPresetId: null }
-            : atual.formulario,
+        formulario: atual.formulario.impostoPresetId === id ? { ...atual.formulario, impostoPresetId: null } : atual.formulario,
       };
     });
     setAvisoSalvo(banco.preferencias.presetsImposto.length <= 1 ? "Mantido o imposto padrão." : "Imposto excluído da lista.");
@@ -447,7 +471,10 @@ export function App() {
     }
     const empresaPreenchida = Boolean(dados.tipoEmpresa.trim() && dados.aliquotaEmpresa.trim());
     const montado = empresaPreenchida
-      ? presetDaEdicao({ ...dados.imposto, nome: dados.tipoEmpresa, aliquota: dados.aliquotaEmpresa, cnpj: dados.imposto.cnpj }, banco.preferencias)
+      ? presetDaEdicao(
+          { ...dados.imposto, nome: dados.tipoEmpresa, aliquota: dados.aliquotaEmpresa, cnpj: dados.imposto.cnpj },
+          banco.preferencias,
+        )
       : null;
     produto = aplicarImpostoNoProduto(produto, {
       presetId: dados.imposto.presetId,
@@ -517,43 +544,45 @@ export function App() {
             Menu
           </button>
         )}
-        <div className={`modo-palco ${fase} ${sentido}`} key={visivel}>
-          {visivel === "custo" ? (
-            <Custo
-              rascunho={rascunho}
-              onChange={setRascunho}
-              onSalvar={salvarProduto}
-              onUsar={(produto) => {
-                salvarProduto(produto);
-                usarProduto(produto);
-                setAba("ideal");
-              }}
-              abaPedido={aba}
-              onAba={setAba}
-              onEscolher={() => setGaleriaAberta(true)}
-              onGuardar={galeriaAberta || guardarAberto ? undefined : abrirGuardar}
-            />
-          ) : (
-            <Simulador
-              modo={visivel}
-              abaPedido={aba}
-              formulario={banco.formulario}
-              onChange={patchForm}
-              produtoAtual={banco.produtos.find((item) => item.id === banco.formulario.produtoId) ?? null}
-              produtos={banco.produtos}
-              versao={versao}
-              onSalvarSimulacao={salvarSimulacao}
-              onAba={setAba}
-              onEscolher={() => setGaleriaAberta(true)}
-              onUsarProduto={(produto) => {
-                usarProduto(produto);
-              }}
-              onGuardar={galeriaAberta || guardarAberto ? undefined : abrirGuardar}
-              tiposSalvos={banco.preferencias.tiposImposto}
-              tourAlvo={tourAlvo}
-            />
-          )}
-        </div>
+        <Suspense fallback={null}>
+          <div className={`modo-palco ${fase} ${sentido}`} key={visivel}>
+            {visivel === "custo" ? (
+              <Custo
+                rascunho={rascunho}
+                onChange={setRascunho}
+                onSalvar={salvarProduto}
+                onUsar={(produto) => {
+                  salvarProduto(produto);
+                  usarProduto(produto);
+                  setAba("ideal");
+                }}
+                abaPedido={aba}
+                onAba={setAba}
+                onEscolher={() => setGaleriaAberta(true)}
+                onGuardar={galeriaAberta || guardarAberto ? undefined : abrirGuardar}
+              />
+            ) : (
+              <Simulador
+                modo={visivel}
+                abaPedido={aba}
+                formulario={banco.formulario}
+                onChange={patchForm}
+                produtoAtual={banco.produtos.find((item) => item.id === banco.formulario.produtoId) ?? null}
+                produtos={banco.produtos}
+                versao={versao}
+                onSalvarSimulacao={salvarSimulacao}
+                onAba={setAba}
+                onEscolher={() => setGaleriaAberta(true)}
+                onUsarProduto={(produto) => {
+                  usarProduto(produto);
+                }}
+                onGuardar={galeriaAberta || guardarAberto ? undefined : abrirGuardar}
+                tiposSalvos={banco.preferencias.tiposImposto}
+                tourAlvo={tourAlvo}
+              />
+            )}
+          </div>
+        </Suspense>
         {nuvemPronta && sincronia ? (
           <p className={`sincronia sincronia-${sincronia}`} role="status" aria-live="polite">
             {sincronia === "salvo" ? "Salvo" : sincronia === "salvando" ? "Salvando…" : "Sem conexão — salvo no aparelho"}
@@ -590,86 +619,88 @@ export function App() {
           <p className={avisoSaindo ? "toast saindo" : "toast"}>{avisoSalvo}</p>
         ) : null}
       </main>
-      {galeriaAberta ? (
-        <Galeria
-          produtos={banco.produtos}
-          simulacoes={banco.simulacoes}
-          produtoAtualId={banco.formulario.produtoId}
-          onFechar={() => setGaleriaAberta(false)}
-          onUsarProduto={(produto) => {
-            usarProduto(produto);
-            if (aba === "custo") setAba("ideal");
-            setGaleriaAberta(false);
-          }}
-          onEditarProduto={editarProduto}
-          onExcluirProduto={excluirProduto}
-          onAbrirSimulacao={(simulacao) => {
-            setBanco((atual) => ({ ...atual, formulario: formularioCompleto(structuredClone(simulacao.formulario)) }));
-            setAba(simulacao.calculadora);
-            setVersao((valor) => valor + 1);
-            setGaleriaAberta(false);
-          }}
-          onDuplicarSimulacao={(simulacao) => {
-            const copia: SimulacaoSalva = {
-              ...structuredClone(simulacao),
-              id: crypto.randomUUID(),
-              nome: `Cópia de ${simulacao.nome}`,
-              criadaEm: new Date().toISOString(),
-            };
-            setBanco((atual) => ({ ...atual, simulacoes: [copia, ...atual.simulacoes] }));
-          }}
-          onExcluirSimulacao={excluirSimulacao}
-        />
-      ) : null}
+      <Suspense fallback={null}>
+        {galeriaAberta ? (
+          <Galeria
+            produtos={banco.produtos}
+            simulacoes={banco.simulacoes}
+            produtoAtualId={banco.formulario.produtoId}
+            onFechar={() => setGaleriaAberta(false)}
+            onUsarProduto={(produto) => {
+              usarProduto(produto);
+              if (aba === "custo") setAba("ideal");
+              setGaleriaAberta(false);
+            }}
+            onEditarProduto={editarProduto}
+            onExcluirProduto={excluirProduto}
+            onAbrirSimulacao={(simulacao) => {
+              setBanco((atual) => ({ ...atual, formulario: formularioCompleto(structuredClone(simulacao.formulario)) }));
+              setAba(simulacao.calculadora);
+              setVersao((valor) => valor + 1);
+              setGaleriaAberta(false);
+            }}
+            onDuplicarSimulacao={(simulacao) => {
+              const copia: SimulacaoSalva = {
+                ...structuredClone(simulacao),
+                id: crypto.randomUUID(),
+                nome: `Cópia de ${simulacao.nome}`,
+                criadaEm: new Date().toISOString(),
+              };
+              setBanco((atual) => ({ ...atual, simulacoes: [copia, ...atual.simulacoes] }));
+            }}
+            onExcluirSimulacao={excluirSimulacao}
+          />
+        ) : null}
 
-      {menuAberto && !galeriaAberta && (!guardarAberto || tourGuardar) ? (
-        <Menu
-          aberto={menuAberto}
-          produtos={banco.produtos}
-          presets={banco.preferencias.presetsImposto}
-          tiposSalvos={banco.preferencias.tiposImposto}
-          modo={visivel}
-          custoModo={rascunho.modo}
-          guardarParte={parteTour}
-          onModo={setAba}
-          onCustoCompleto={mostrarCustoCompleto}
-          onGuardar={definirGuardarTour}
-          onDestacar={setTourAlvo}
-          onFechar={fecharMenu}
-          onAbrirProdutos={() => setGaleriaAberta(true)}
-          onUsarProduto={(produto) => {
-            usarProduto(produto);
-            if (aba === "custo") setAba("ideal");
-          }}
-          onEditarProduto={editarProduto}
-          onExcluirProduto={excluirProduto}
-          onUsarPreset={usarPreset}
-          onEditarPreset={editarPreset}
-          onExcluirPreset={removerPreset}
-          onAtualizarTipo={registrarTipo}
-          onExcluirTipo={removerTipo}
-          onImportarAntigo={IMPORTAR_CATALOGO_ANTIGO ? importarCatalogoAntigo : undefined}
-        />
-      ) : null}
+        {menuAberto && !galeriaAberta && (!guardarAberto || tourGuardar) ? (
+          <Menu
+            aberto={menuAberto}
+            produtos={banco.produtos}
+            presets={banco.preferencias.presetsImposto}
+            tiposSalvos={banco.preferencias.tiposImposto}
+            modo={visivel}
+            custoModo={rascunho.modo}
+            guardarParte={parteTour}
+            onModo={setAba}
+            onCustoCompleto={mostrarCustoCompleto}
+            onGuardar={definirGuardarTour}
+            onDestacar={setTourAlvo}
+            onFechar={fecharMenu}
+            onAbrirProdutos={() => setGaleriaAberta(true)}
+            onUsarProduto={(produto) => {
+              usarProduto(produto);
+              if (aba === "custo") setAba("ideal");
+            }}
+            onEditarProduto={editarProduto}
+            onExcluirProduto={excluirProduto}
+            onUsarPreset={usarPreset}
+            onEditarPreset={editarPreset}
+            onExcluirPreset={removerPreset}
+            onAtualizarTipo={registrarTipo}
+            onExcluirTipo={removerTipo}
+            onImportarAntigo={IMPORTAR_CATALOGO_ANTIGO ? importarCatalogoAntigo : undefined}
+          />
+        ) : null}
 
-      {guardarAberto ? (
-        <GuardarProduto
-          inicial={guardarInicial}
-          presets={banco.preferencias.presetsImposto}
-          tiposSalvos={banco.preferencias.tiposImposto}
-          notaNaTemu={banco.formulario.marketplace === "temu"}
-          partePedido={parteTour}
-          onFechar={() => {
-            tourGuardarRef.current = false;
-            setTourGuardar(false);
-            setParteTour(null);
-            setGuardarAberto(false);
-          }}
-          onGuardar={guardar}
-          onSalvarLista={salvarLista}
-          onExcluirPreset={removerPreset}
-        />
-      ) : null}
+        {guardarAberto ? (
+          <GuardarProduto
+            inicial={guardarInicial}
+            presets={banco.preferencias.presetsImposto}
+            tiposSalvos={banco.preferencias.tiposImposto}
+            notaNaTemu={banco.formulario.marketplace === "temu"}
+            partePedido={parteTour}
+            onFechar={() => {
+              tourGuardarRef.current = false;
+              setTourGuardar(false);
+              setParteTour(null);
+              setGuardarAberto(false);
+            }}
+            onGuardar={guardar}
+            onSalvarLista={salvarLista}
+            onExcluirPreset={removerPreset}
+          />
+        ) : null}
+      </Suspense>
     </div>
   );
 }

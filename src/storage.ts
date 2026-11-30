@@ -38,9 +38,7 @@ export function preferenciasCompletas(parcial?: Partial<Preferencias>): Preferen
     ...parcial,
     impostoCnpj: parcial?.impostoCnpj ?? base.impostoCnpj,
     impostoBase: parcial?.impostoBase === "nota" ? "nota" : "venda",
-    presetsImposto: (parcial?.presetsImposto?.length ? parcial.presetsImposto : base.presetsImposto).map((item) =>
-      normalizarPreset(item),
-    ),
+    presetsImposto: (parcial?.presetsImposto?.length ? parcial.presetsImposto : base.presetsImposto).map((item) => normalizarPreset(item)),
     tiposImposto: Array.isArray(parcial?.tiposImposto)
       ? parcial.tiposImposto
           .filter((item) => item && typeof item.nome === "string" && typeof item.aliquota === "number")

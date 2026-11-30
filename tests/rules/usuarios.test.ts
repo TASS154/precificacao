@@ -1,12 +1,7 @@
 // Dados por usuário (Fase 3) nas duas etapas das regras.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-  assertFails,
-  assertSucceeds,
-  initializeTestEnvironment,
-  type RulesTestEnvironment,
-} from "@firebase/rules-unit-testing";
+import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from "@firebase/rules-unit-testing";
 import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, type Firestore } from "firebase/firestore";
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 import { formularioPadrao, preferenciasPadrao } from "../../src/domain/defaults";

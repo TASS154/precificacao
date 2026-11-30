@@ -272,7 +272,14 @@ export function GuardarProduto({
             ["empresa", "Imposto da empresa"],
           ] as const
         ).map(([id, rotulo]) => (
-          <button key={id} type="button" role="tab" className={parte === id ? "chip ativo" : "chip"} aria-selected={parte === id} onClick={() => setParte(id)}>
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            className={parte === id ? "chip ativo" : "chip"}
+            aria-selected={parte === id}
+            onClick={() => setParte(id)}
+          >
             {rotulo}
           </button>
         ))}

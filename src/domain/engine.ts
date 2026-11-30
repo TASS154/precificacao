@@ -1,14 +1,6 @@
 import { configsPadrao } from "./defaults";
 import { fromCents, roundMoney, roundPercent, toCents } from "./money";
-import type {
-  AvisoFaixa,
-  Cotacao,
-  EntradaResolvida,
-  Linha,
-  Meta,
-  MlConfig,
-  ResultadoIdeal,
-} from "./types";
+import type { AvisoFaixa, Cotacao, EntradaResolvida, Linha, Meta, MlConfig, ResultadoIdeal } from "./types";
 
 const PRECO_MAXIMO = 20000;
 
@@ -49,8 +41,7 @@ export function entradaBase(parcial: Partial<EntradaResolvida> & Pick<EntradaRes
 }
 
 function pesoCobrado(ml: MlConfig): number {
-  const volumetrico =
-    ml.comprimento > 0 && ml.largura > 0 && ml.altura > 0 ? (ml.comprimento * ml.largura * ml.altura) / 6 : 0;
+  const volumetrico = ml.comprimento > 0 && ml.largura > 0 && ml.altura > 0 ? (ml.comprimento * ml.largura * ml.altura) / 6 : 0;
   return Math.max(ml.pesoGramas, volumetrico);
 }
 
@@ -89,24 +80,11 @@ function freteTabela(preco: number, coluna: 0 | 1 | 2): { valor: number; limitad
   return { valor: tabela, limitado: false, tabela };
 }
 
-function linha(
-  id: string,
-  rotulo: string,
-  valor: number,
-  grupo: Linha["grupo"],
-  noRepasse: boolean,
-  observacao?: string,
-): Linha {
+function linha(id: string, rotulo: string, valor: number, grupo: Linha["grupo"], noRepasse: boolean, observacao?: string): Linha {
   return { id, rotulo, valor, grupo, noRepasse, observacao };
 }
 
-function freteInformado(
-  valor: number | null,
-  confirmado: boolean,
-  bloqueios: string[],
-  avisos: string[],
-  mensagem: string,
-): number | null {
+function freteInformado(valor: number | null, confirmado: boolean, bloqueios: string[], avisos: string[], mensagem: string): number | null {
   if (valor == null) {
     if (!confirmado) {
       bloqueios.push(mensagem);
@@ -245,13 +223,7 @@ function taxasMl(entrada: EntradaResolvida, preco: number, bloqueios: string[], 
     } else {
       const frete = freteTabela(preco, coluna);
       linhas.push(
-        linha(
-          "envio",
-          frete.limitado ? "Envio limitado à metade do preço" : "Envio pela tabela",
-          frete.valor,
-          "logistica",
-          true,
-        ),
+        linha("envio", frete.limitado ? "Envio limitado à metade do preço" : "Envio pela tabela", frete.valor, "logistica", true),
       );
       if (frete.limitado) avisos.push("Abaixo de R$ 19,00 o envio ficou limitado à metade do preço.");
       const limites = [19, 49, 79, 100, 120, 150, 200];
@@ -307,15 +279,7 @@ function taxasTikTok(
     const bruto = preco * 0.06;
     const limitado = bruto > 50;
     const valor = limitado ? 50 : bruto;
-    linhas.push(
-      linha(
-        "programa",
-        limitado ? "Programa de envio no teto de R$ 50,00" : "Programa de envio 6%",
-        valor,
-        "logistica",
-        true,
-      ),
-    );
+    linhas.push(linha("programa", limitado ? "Programa de envio no teto de R$ 50,00" : "Programa de envio 6%", valor, "logistica", true));
     programaTexto = limitado ? "programa de envio no teto" : "programa de envio 6%";
     if (limitado) avisos.push("O programa de envio parou em R$ 50,00. Os 6% não seguem sem limite.");
   }
@@ -362,7 +326,11 @@ function taxasShein(entrada: EntradaResolvida, preco: number, bloqueios: string[
   return { linhas, faixa: `${nome}: ${roundPercent(comissao * 100)}%` };
 }
 
-function taxasTemu(entrada: EntradaResolvida, bloqueios: string[], avisos: string[]): { linhas: Linha[]; faixa: string; baseImposto?: number } {
+function taxasTemu(
+  entrada: EntradaResolvida,
+  bloqueios: string[],
+  avisos: string[],
+): { linhas: Linha[]; faixa: string; baseImposto?: number } {
   const linhas: Linha[] = [];
   if (entrada.temu.envioElegivel) {
     avisos.push("Envio sem cobrança.");
@@ -380,7 +348,9 @@ function taxasTemu(entrada: EntradaResolvida, bloqueios: string[], avisos: strin
     bloqueios.push("Informe o valor da nota.");
   }
   if (entrada.temu.precoExibido != null) {
-    avisos.push(`Preço exibido ao consumidor guardado à parte: R$ ${entrada.temu.precoExibido.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}.`);
+    avisos.push(
+      `Preço exibido ao consumidor guardado à parte: R$ ${entrada.temu.precoExibido.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}.`,
+    );
   }
   return {
     linhas,
@@ -397,7 +367,13 @@ function taxasMagalu(entrada: EntradaResolvida, preco: number, bloqueios: string
     bloqueios.push("A comissão do Magalu não pode ser negativa.");
   } else {
     linhas.push(
-      linha("comissao", `Comissão contratada ${roundPercent(entrada.magalu.comissao)}%`, preco * (entrada.magalu.comissao / 100), "plataforma", true),
+      linha(
+        "comissao",
+        `Comissão contratada ${roundPercent(entrada.magalu.comissao)}%`,
+        preco * (entrada.magalu.comissao / 100),
+        "plataforma",
+        true,
+      ),
     );
   }
   if (entrada.magalu.custoFixo == null) {
@@ -463,7 +439,7 @@ function calcularBruto(entrada: EntradaResolvida): Bruto & { avisoFaixa?: AvisoF
   const quantidade = Number.isInteger(entrada.quantidade) && entrada.quantidade > 0 ? entrada.quantidade : 0;
   const custoKit = entrada.custoUnitario * quantidade + Math.max(entrada.embalagemKit, 0);
 
-  let faixa = "";
+  let faixa: string;
   let avisoFaixa: AvisoFaixa | undefined;
   let baseImposto: number | undefined;
 
@@ -531,15 +507,7 @@ function calcularBruto(entrada: EntradaResolvida): Bruto & { avisoFaixa?: AvisoF
       ),
     );
   }
-  linhas.push(
-    linha(
-      "custo",
-      quantidade > 1 ? `Custo do kit (${quantidade} un.)` : "Custo do produto",
-      custoKit,
-      "produto",
-      false,
-    ),
-  );
+  linhas.push(linha("custo", quantidade > 1 ? `Custo do kit (${quantidade} un.)` : "Custo do produto", custoKit, "produto", false));
 
   const plataforma = linhas.filter((item) => item.noRepasse && item.grupo !== "despesa").reduce((total, item) => total + item.valor, 0);
   const repasseBase = precoEfetivo - plataforma;
@@ -740,7 +708,9 @@ export function calcularPrecoIdeal(entrada: EntradaResolvida, meta: Meta): Resul
   if (meta.tipo === "retorno" && entrada.custoUnitario * entrada.quantidade + entrada.embalagemKit <= 0) {
     return {
       ok: false,
-      motivos: ["O retorno sobre o custo não pode ser calculado quando o custo do produto é zero. Use o lucro em reais ou a margem sobre a venda."],
+      motivos: [
+        "O retorno sobre o custo não pode ser calculado quando o custo do produto é zero. Use o lucro em reais ou a margem sobre a venda.",
+      ],
       precoOriginalMinimo: null,
     };
   }
@@ -762,7 +732,7 @@ export function calcularPrecoIdeal(entrada: EntradaResolvida, meta: Meta): Resul
   const base = { ...entrada, origem: "efetivo" as const };
   const efetivo = menorPreco(base, meta);
   const minimo = menorPreco(base, { tipo: "lucro", valor: 0 });
-  const cotacaoMinimo = minimo == null ? undefined : comDesconto(entrada, minimo, { tipo: "lucro", valor: 0 }) ?? undefined;
+  const cotacaoMinimo = minimo == null ? undefined : (comDesconto(entrada, minimo, { tipo: "lucro", valor: 0 }) ?? undefined);
 
   if (efetivo == null) {
     return {

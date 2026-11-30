@@ -31,9 +31,7 @@ const ALVOS: Record<string, string> = {
 let ambiente: RulesTestEnvironment;
 beforeAll(async () => {
   let regras = readFileSync(join(__dirname, "..", "..", "firestore.rules"), "utf8").replace(/\r\n/g, "\n");
-  const linhas = [
-    `    function pad10() { return ${Array.from({ length: 10 }, () => "request.method == 'create'").join(" && ")}; }`,
-  ];
+  const linhas = [`    function pad10() { return ${Array.from({ length: 10 }, () => "request.method == 'create'").join(" && ")}; }`];
   for (const [nome, expr] of Object.entries(ALVOS)) {
     for (let k = 0; k <= MAX; k++) {
       linhas.push(`    match /pad_${nome}_${k}/{id} { allow create: if ${expr}${" && pad10()".repeat(k)}; }`);
@@ -70,18 +68,44 @@ it("pior caso de produto, simulação e estado cabe no orçamento com folga", as
   const produto = (id: string) =>
     comCarimboProduto(
       produtoParaNuvem({
-        id, nome: "n".repeat(160), modo: "ambos", materiais: linhas(20), outros: linhas(20), aquisicao: 1, perda: 0, embalagem: 0, custoUnitario: 1,
-        impostoPresetId: "x", impostoNome: "n", impostoCnpj: "1", impostoAliquota: 1, impostoBase: "nota", valorNota: 1,
+        id,
+        nome: "n".repeat(160),
+        modo: "ambos",
+        materiais: linhas(20),
+        outros: linhas(20),
+        aquisicao: 1,
+        perda: 0,
+        embalagem: 0,
+        custoUnitario: 1,
+        impostoPresetId: "x",
+        impostoNome: "n",
+        impostoCnpj: "1",
+        impostoAliquota: 1,
+        impostoBase: "nota",
+        valorNota: 1,
         impostosExtras: Array.from({ length: 10 }, (_, i) => ({ id: `x${i}`, nome: "i", aliquota: 1 })),
         atualizadoEm: "",
       })!,
     );
-  const despesas = Array.from({ length: 20 }, (_, i) => ({ id: `d${i}`, nome: "d", tipo: "percentual" as const, base: "custo" as const, valor: 1, ativa: true, noRepasse: false }));
+  const despesas = Array.from({ length: 20 }, (_, i) => ({
+    id: `d${i}`,
+    nome: "d",
+    tipo: "percentual" as const,
+    base: "custo" as const,
+    valor: 1,
+    ativa: true,
+    noRepasse: false,
+  }));
   const extras = Array.from({ length: 10 }, (_, i) => ({ id: `e${i}`, nome: "e", aliquota: "1" }));
   const formulario = formularioCompleto({ ...formularioPadrao(), despesas, impostosExtras: extras });
   const simulacao = (id: string) => {
     const s = simulacaoParaNuvem({
-      id, nome: "x", criadaEm: new Date().toISOString(), calculadora: "ideal", marketplace: "shopee", formulario,
+      id,
+      nome: "x",
+      criadaEm: new Date().toISOString(),
+      calculadora: "ideal",
+      marketplace: "shopee",
+      formulario,
       resumo: { precoEfetivo: 1, precoAnuncio: 1, lucro: 1, margem: 1, retorno: 1, repasse: 1 },
     });
     return comCarimboSimulacao(s.dados, s.criada);
@@ -114,4 +138,7 @@ it("pior caso de produto, simulação e estado cabe no orçamento com folga", as
     folgas[nome] = k;
   }
   console.log("\n" + saida.join("\n"));
-});
+  // Pelo menos um bloco (~60 expressões) livre em cada pior caso.
+  expect(Object.keys(folgas)).toEqual(["produto", "simulacao", "estado"]);
+  for (const k of Object.values(folgas)) expect(k).toBeGreaterThanOrEqual(1);
+}, 120000);

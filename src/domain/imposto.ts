@@ -4,7 +4,11 @@ import type { BaseTributavel, Formulario, ImpostoExtra, Preferencias, PresetImpo
 /** Hipóteses editáveis para precificação — não substituem o contador. */
 export const TIPOS_IMPOSTO = [
   { nome: "Simples Nacional", aliquota: 9, nota: "Anexo I comércio: faixa inicial 4%; 9% é hipótese de faixa intermediária." },
-  { nome: "Lucro presumido", aliquota: 5.93, nota: "PIS 0,65% + COFINS 3% + IRPJ/CSLL sobre presunção de comércio (~2,28%). ICMS/ISS à parte." },
+  {
+    nome: "Lucro presumido",
+    aliquota: 5.93,
+    nota: "PIS 0,65% + COFINS 3% + IRPJ/CSLL sobre presunção de comércio (~2,28%). ICMS/ISS à parte.",
+  },
   { nome: "Lucro real", aliquota: 9.25, nota: "PIS 1,65% + COFINS 7,6% sobre receita (não cumulativo). IRPJ/CSLL incidem sobre o lucro." },
   { nome: "MEI", aliquota: 0, nota: "MEI paga DAS fixo, não percentual sobre a venda. Use 0 e ajuste se quiser provisionar." },
   { nome: "ICMS", aliquota: 18, nota: "Alíquota interna comum em vários estados para mercadorias; varia por UF e NCM." },
@@ -100,13 +104,7 @@ export function cnpjCompleto(valor: string): boolean {
 
 export function mascaraCnpj(valor: string): string {
   const digitos = digitosCnpj(valor);
-  const partes = [
-    digitos.slice(0, 2),
-    digitos.slice(2, 5),
-    digitos.slice(5, 8),
-    digitos.slice(8, 12),
-    digitos.slice(12, 14),
-  ];
+  const partes = [digitos.slice(0, 2), digitos.slice(2, 5), digitos.slice(5, 8), digitos.slice(8, 12), digitos.slice(12, 14)];
   let texto = partes[0];
   if (digitos.length > 2) texto += `.${partes[1]}`;
   if (digitos.length > 5) texto += `.${partes[2]}`;
@@ -115,7 +113,12 @@ export function mascaraCnpj(valor: string): string {
   return texto;
 }
 
-export function impostoDaEdicao(form: Pick<Formulario, "impostoPresetId" | "impostoNome" | "impostoCnpj" | "impostoAliquota" | "impostoBase" | "valorNota" | "impostosExtras">): ImpostoEdicao {
+export function impostoDaEdicao(
+  form: Pick<
+    Formulario,
+    "impostoPresetId" | "impostoNome" | "impostoCnpj" | "impostoAliquota" | "impostoBase" | "valorNota" | "impostosExtras"
+  >,
+): ImpostoEdicao {
   return {
     presetId: form.impostoPresetId,
     nome: form.impostoNome,
@@ -146,7 +149,10 @@ export function incluirPreset(lista: PresetImposto[], preset: PresetImposto): Pr
   return copia;
 }
 
-export function extrasNumericos(extras: ImpostoExtra[], aliquotaDe: (texto: string) => number | null): { id: string; nome: string; aliquota: number }[] | null {
+export function extrasNumericos(
+  extras: ImpostoExtra[],
+  aliquotaDe: (texto: string) => number | null,
+): { id: string; nome: string; aliquota: number }[] | null {
   const saida: { id: string; nome: string; aliquota: number }[] = [];
   for (const item of extras) {
     const aliquota = aliquotaDe(item.aliquota);
@@ -191,7 +197,10 @@ export function formularioDoProduto(form: Formulario, produto: Produto): Formula
     impostoCnpj: produto.impostoCnpj ?? "",
     impostoAliquota: String(produto.impostoAliquota).replace(".", ","),
     impostoBase: produto.impostoBase === "nota" ? "nota" : "venda",
-    valorNota: typeof produto.valorNota === "number" ? produto.valorNota.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "",
+    valorNota:
+      typeof produto.valorNota === "number"
+        ? produto.valorNota.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        : "",
     impostosExtras: Array.isArray(produto.impostosExtras)
       ? produto.impostosExtras.map((item) => ({
           id: item.id,
@@ -214,7 +223,12 @@ export function impostoDiverge(form: Formulario, produto: Produto | null): boole
   if (extras.length !== form.impostosExtras.length) return true;
   return extras.some((item, indice) => {
     const outro = form.impostosExtras[indice];
-    const aliquota = Number(String(outro?.aliquota ?? "").trim().replace(/\./g, "").replace(",", "."));
+    const aliquota = Number(
+      String(outro?.aliquota ?? "")
+        .trim()
+        .replace(/\./g, "")
+        .replace(",", "."),
+    );
     return item.nome !== (outro?.nome ?? "").trim() || !Number.isFinite(aliquota) || Math.abs(item.aliquota - aliquota) > 0.001;
   });
 }

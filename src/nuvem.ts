@@ -1,17 +1,7 @@
-import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  setDoc,
-  Timestamp,
-  writeBatch,
-  type DocumentData,
-  type WriteBatch,
-} from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, setDoc, Timestamp, writeBatch, type DocumentData, type WriteBatch } from "firebase/firestore";
 import { assinatura, diferenca, emLotes, type Item } from "./sincronia";
 import type { BancoLocal, Produto, SimulacaoSalva } from "./domain/types";
-import { problemaDaSimulacao, problemaDasPreferencias, problemaDoFormulario, problemaDoProduto } from "./domain/limites";
+import { problemaDaSimulacao, problemaDasPreferencias, problemaDoFormulario, problemaDoProduto } from "./domain/validacao";
 import { formularioCompleto, preferenciasCompletas } from "./storage";
 import { db, garantirUsuario } from "./firebase";
 import {
@@ -57,7 +47,6 @@ function simulacaoDe(id: string, dados: DocumentData): SimulacaoSalva {
   simulacao.formulario = formularioCompleto(simulacao.formulario);
   return simulacao;
 }
-
 
 export interface CargaNuvem {
   banco: BancoLocal;
@@ -151,9 +140,7 @@ export async function carregarNuvem(): Promise<CargaNuvem | null> {
     formulario: formularioCompleto(dados.formulario),
     preferencias: preferenciasCompletas(dados.preferencias),
     produtos: produtos.docs.map((item) => produtoDe(item.id, item.data())),
-    simulacoes: simulacoes.docs
-      .map((item) => simulacaoDe(item.id, item.data()))
-      .sort((a, b) => b.criadaEm.localeCompare(a.criadaEm)),
+    simulacoes: simulacoes.docs.map((item) => simulacaoDe(item.id, item.data())).sort((a, b) => b.criadaEm.localeCompare(a.criadaEm)),
   };
   confirmarTudo(uid, banco);
   return { banco };
@@ -201,11 +188,7 @@ async function salvarAgora(banco: BancoLocal): Promise<ResultadoSalvar> {
   }
 
   const produtos = diferenca(base.produtos, p.produtos, p.produtosMantidos);
-  const simulacoes = diferenca(
-    base.simulacoes,
-    p.simulacoes.map(conteudoSimulacao),
-    p.simulacoesMantidas,
-  );
+  const simulacoes = diferenca(base.simulacoes, p.simulacoes.map(conteudoSimulacao), p.simulacoesMantidas);
   const criadas = new Map(p.simulacoes.map((item) => [item.id, item.dados.criada]));
 
   type Operacao = { aplicar: (lote: WriteBatch) => void; confirmar: () => void };
@@ -245,11 +228,4 @@ export interface ItemIgnorado {
   tipo: "produto" | "simulação" | "formulário";
   nome: string;
   motivo: string;
-}
-
-export function textoIgnorados(ignorados: ItemIgnorado[]): string {
-  if (!ignorados.length) return "";
-  const [primeiro] = ignorados;
-  const resto = ignorados.length > 1 ? ` e mais ${ignorados.length - 1}` : "";
-  return `Não salvo na nuvem: ${primeiro.tipo} “${primeiro.nome}” (${primeiro.motivo})${resto}.`;
 }

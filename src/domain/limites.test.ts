@@ -1,14 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { formularioPadrao, preferenciasPadrao } from "./defaults";
-import {
-  LIMITES,
-  problemaDaSimulacao,
-  problemaDasPreferencias,
-  problemaDoFormulario,
-  problemaDoProduto,
-  resumoDaCotacao,
-  resumoValido,
-} from "./limites";
+import { LIMITES, resumoDaCotacao, resumoValido } from "./limites";
+import { problemaDaSimulacao, problemaDasPreferencias, problemaDoFormulario, problemaDoProduto } from "./validacao";
 
 function linhas(n: number) {
   return Array.from({ length: n }, (_, i) => ({ id: `l${i}`, descricao: `Item ${i}`, valor: 1 }));

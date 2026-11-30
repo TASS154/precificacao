@@ -224,10 +224,14 @@ export function Menu({
                   {importando ? "Importando…" : "Importar catálogo antigo"}
                 </button>
                 <p className="nota">
-                  Traz para a sua conta os produtos da lista que era compartilhada por todos. Produtos com o mesmo
-                  identificador que você já tem não são substituídos.
+                  Traz para a sua conta os produtos da lista que era compartilhada por todos. Produtos com o mesmo identificador que você já
+                  tem não são substituídos.
                 </p>
-                {resultadoImportacao ? <p className="apoio" role="status">{resultadoImportacao}</p> : null}
+                {resultadoImportacao ? (
+                  <p className="apoio" role="status">
+                    {resultadoImportacao}
+                  </p>
+                ) : null}
               </div>
             ) : null}
           </div>
@@ -417,61 +421,58 @@ function Documentacao() {
       <section>
         <h3>O que é esta calculadora</h3>
         <p>
-          Ela ajuda a precificar e a medir lucro em marketplaces (Shopee, Mercado Livre, TikTok Shop, Shein, Temu e Magalu). Há três
-          modos: <strong>Preço</strong> (quanto cobrar para atingir uma meta), <strong>Lucro</strong> (o que sobra de um preço já
-          publicado) e <strong>Custo</strong> (gasto de uma unidade).
+          Ela ajuda a precificar e a medir lucro em marketplaces (Shopee, Mercado Livre, TikTok Shop, Shein, Temu e Magalu). Há três modos:{" "}
+          <strong>Preço</strong> (quanto cobrar para atingir uma meta), <strong>Lucro</strong> (o que sobra de um preço já publicado) e{" "}
+          <strong>Custo</strong> (gasto de uma unidade).
         </p>
       </section>
       <section>
         <h3>Imposto do item e imposto da empresa</h3>
         <p>
-          São escolhas <strong>independentes</strong>. O imposto do item entra no cálculo daquele produto. O imposto da empresa fica
-          na lista de empresas (CNPJ, tipo, alíquota e base) para reaproveitar em outros itens. Mudar um não altera o outro
-          automaticamente.
+          São escolhas <strong>independentes</strong>. O imposto do item entra no cálculo daquele produto. O imposto da empresa fica na
+          lista de empresas (CNPJ, tipo, alíquota e base) para reaproveitar em outros itens. Mudar um não altera o outro automaticamente.
         </p>
         <p>
-          No formulário da conta você ajusta o tipo e a alíquota usados neste cálculo. No botão <strong>+</strong> você separa Item,
-          Imposto do item e Imposto da empresa. No menu dá para editar ou excluir produtos e impostos salvos.
+          No formulário da conta você ajusta o tipo e a alíquota usados neste cálculo. No botão <strong>+</strong> você separa Item, Imposto
+          do item e Imposto da empresa. No menu dá para editar ou excluir produtos e impostos salvos.
         </p>
       </section>
       <section>
         <h3>Tipos e alíquotas sugeridas</h3>
         <p>
-          Cada tipo traz uma porcentagem inicial editável (hipótese para precificar, não parecer contábil). Exemplos: Simples
-          Nacional 9%, Lucro presumido ~5,93% federal, Lucro real 9,25% (PIS/COFINS não cumulativo), MEI 0%, ICMS 18%, ISS 5%,
-          PIS/COFINS 3,65% cumulativo, IPI 10%. Sempre confira com o seu contador.
+          Cada tipo traz uma porcentagem inicial editável (hipótese para precificar, não parecer contábil). Exemplos: Simples Nacional 9%,
+          Lucro presumido ~5,93% federal, Lucro real 9,25% (PIS/COFINS não cumulativo), MEI 0%, ICMS 18%, ISS 5%, PIS/COFINS 3,65%
+          cumulativo, IPI 10%. Sempre confira com o seu contador.
         </p>
-        <p>
-          Se criar um tipo em Outro ou um imposto extra, o nome entra no dropdown para a próxima vez — não fica preso em “Outro”.
-        </p>
+        <p>Se criar um tipo em Outro ou um imposto extra, o nome entra no dropdown para a próxima vez — não fica preso em “Outro”.</p>
       </section>
       <section>
         <h3>Taxas do marketplace</h3>
         <p>
-          A tabela da plataforma já entra sozinha. O bloco “Taxas e logística” fica recolhido; abra só para sobrescrever comissão,
-          tarifa ou frete da sua conta.
+          A tabela da plataforma já entra sozinha. O bloco “Taxas e logística” fica recolhido; abra só para sobrescrever comissão, tarifa ou
+          frete da sua conta.
         </p>
       </section>
       <section>
         <h3>Outras despesas</h3>
         <p>
-          Ads, afiliados, gestor e antecipação também ficam em um bloco recolhível. Cada despesa pode ser percentual ou valor fixo,
-          com base no preço efetivo, anúncio, custo ou repasse.
+          Ads, afiliados, gestor e antecipação também ficam em um bloco recolhível. Cada despesa pode ser percentual ou valor fixo, com base
+          no preço efetivo, anúncio, custo ou repasse.
         </p>
       </section>
       <section>
         <h3>Resultado no celular</h3>
         <p>
-          O painel de resultado só abre depois de tocar em Calcular. Ele sobe como folha: segure a borda superior e arraste para
-          ajustar a altura ou fechar. Acima ficam bolhas com o valor principal (preço ideal efetivo, lucro da venda ou custo
-          unitário) e um segundo resumo.
+          O painel de resultado só abre depois de tocar em Calcular. Ele sobe como folha: segure a borda superior e arraste para ajustar a
+          altura ou fechar. Acima ficam bolhas com o valor principal (preço ideal efetivo, lucro da venda ou custo unitário) e um segundo
+          resumo.
         </p>
       </section>
       <section>
         <h3>Produtos e simulações</h3>
         <p>
-          Guarde produtos pelo + ou pela aba Custo. Em Preço/Lucro, o campo “Produtos salvos” busca por nome. Simulações gravadas
-          ficam na lista completa.
+          Guarde produtos pelo + ou pela aba Custo. Em Preço/Lucro, o campo “Produtos salvos” busca por nome. Simulações gravadas ficam na
+          lista completa.
         </p>
       </section>
       <section>

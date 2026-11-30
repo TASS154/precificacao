@@ -68,5 +68,4 @@ describe("mesclarBancos", () => {
     expect(mesclarBancos(local, remoto, opcoes).formulario.custoUnitario).toBe("1,00");
     expect(mesclarBancos(local, remoto, { ...opcoes, manterFormulario: true }).formulario.custoUnitario).toBe("9,90");
   });
-
 });
