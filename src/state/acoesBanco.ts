@@ -222,10 +222,3 @@ export function duplicarSimulacao(banco: BancoLocal, simulacao: SimulacaoSalva, 
   };
   return adicionarSimulacao(banco, copia);
 }
-
-/** IMPORTAR_CATALOGO_ANTIGO: acrescenta só os produtos que a pessoa ainda não tem. */
-export function importarProdutos(banco: BancoLocal, antigos: Produto[]): { banco: BancoLocal; importados: number } {
-  const ids = new Set(banco.produtos.map((item) => item.id));
-  const novos = antigos.filter((item) => !ids.has(item.id));
-  return { banco: novos.length ? { ...banco, produtos: [...banco.produtos, ...novos] } : banco, importados: novos.length };
-}

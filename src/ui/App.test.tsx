@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../nuvemSobDemanda", () => ({
   carregarNuvem: vi.fn(async () => null),
   salvarNuvem: vi.fn(async () => ({ ignorados: [], escritas: 0 })),
-  lerCatalogoAntigo: vi.fn(async () => []),
   textoIgnorados: () => "",
 }));
 

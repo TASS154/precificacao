@@ -30,18 +30,13 @@ plano foram feitas, mas **nada foi publicado** (nem Firebase nem Vercel).
 
 ## O que falta, e só você pode fazer
 
-Na ordem de `docs/migracao.md`:
-
 1. `npm run backup`.
-2. Confirmar se o projeto `ak-reis-prime` atende outros apps (o deploy das
-   regras substitui as regras do projeto inteiro).
-3. Console do Firebase → Authentication → Método de login → ativar
-   **Anônimo**.
-4. `firebase deploy --only firestore:rules` (etapa A, que é o
-   `firestore.rules` atual).
-5. Merge da branch e deploy na Vercel.
-6. Depois que os clientes abrirem o app: etapa B das regras e, 30 dias
-   depois, remover o caminho antigo.
+2. `firebase deploy --only firestore:rules` (as regras atuais, sem login).
+3. Merge da branch e deploy na Vercel.
+
+Decisão: sem login. O app é de uso pessoal e não guarda dado sensível; as
+regras continuam permitindo leitura e escrita a quem tiver a configuração do
+projeto, como antes.
 
 ## O que não foi verificado
 

@@ -2,7 +2,7 @@
 // baixado quando a primeira função daqui é chamada, então o primeiro render
 // não espera por ele. Ver build.rollupOptions em vite.config.ts.
 
-import type { BancoLocal, Produto } from "./domain/types";
+import type { BancoLocal } from "./domain/types";
 import type { CargaNuvem, ItemIgnorado, ResultadoSalvar } from "./nuvem";
 
 export type { CargaNuvem, ItemIgnorado, ResultadoSalvar };
@@ -15,10 +15,6 @@ export async function carregarNuvem(): Promise<CargaNuvem | null> {
 
 export async function salvarNuvem(banco: BancoLocal): Promise<ResultadoSalvar> {
   return (await nuvem()).salvarNuvem(banco);
-}
-
-export async function lerCatalogoAntigo(): Promise<Produto[]> {
-  return (await nuvem()).lerCatalogoAntigo();
 }
 
 export function textoIgnorados(ignorados: ItemIgnorado[]): string {

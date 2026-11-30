@@ -79,12 +79,6 @@ describe("produtos", () => {
     expect(b.produtos.map((p) => p.id)).toEqual(["a"]);
     expect(b.preferencias.tiposImposto.map((t) => t.nome).sort()).toEqual(["Taxa A", "Taxa B", "Taxa C"]);
   });
-
-  it("importarProdutos acrescenta só os que faltam", () => {
-    const { banco: b, importados } = acoes.importarProdutos(banco({ produtos: [produto("a")] }), [produto("a"), produto("b")]);
-    expect(importados).toBe(1);
-    expect(b.produtos.map((p) => p.id)).toEqual(["a", "b"]);
-  });
 });
 
 describe("impostos", () => {

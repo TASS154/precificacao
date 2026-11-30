@@ -5,8 +5,7 @@ import { parseNumero } from "../domain/money";
 import { resumoDaCotacao, resumoValido } from "../domain/limites";
 import { mesclarBancos } from "../domain/mescla";
 import * as acoes from "../state/acoesBanco";
-import { IMPORTAR_CATALOGO_ANTIGO } from "../flags";
-import { carregarNuvem, lerCatalogoAntigo, salvarNuvem, textoIgnorados } from "../nuvemSobDemanda";
+import { carregarNuvem, salvarNuvem, textoIgnorados } from "../nuvemSobDemanda";
 import { carregarBanco, formularioCompleto, persistirBanco } from "../storage";
 import { tutorialVisto } from "../tutorial";
 import { type Aba } from "./Abas";
@@ -250,15 +249,6 @@ export function App() {
       texto: `Simulação “${removida.simulacao.nome}” excluída.`,
       acao: () => setBanco((atual) => acoes.restaurarSimulacao(atual, removida)),
     });
-  }
-
-  // IMPORTAR_CATALOGO_ANTIGO
-  async function importarCatalogoAntigo(): Promise<string> {
-    const antigos = await lerCatalogoAntigo();
-    const { importados } = acoes.importarProdutos(bancoRef.current, antigos);
-    if (!importados) return antigos.length ? "Você já tem todos os produtos do catálogo antigo." : "O catálogo antigo está vazio.";
-    setBanco((atual) => acoes.importarProdutos(atual, antigos).banco);
-    return `${importados} produto(s) importado(s).`;
   }
 
   function editarProduto(produto: Produto) {
@@ -515,7 +505,6 @@ export function App() {
             onExcluirPreset={removerPreset}
             onAtualizarTipo={registrarTipo}
             onExcluirTipo={removerTipo}
-            onImportarAntigo={IMPORTAR_CATALOGO_ANTIGO ? importarCatalogoAntigo : undefined}
           />
         ) : null}
 
