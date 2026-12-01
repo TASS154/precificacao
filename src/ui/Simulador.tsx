@@ -3,8 +3,8 @@ import { calcularPrecoIdeal, cotar } from "../domain/engine";
 import { impostoDiverge, textoAliquota } from "../domain/imposto";
 import { formatBRL } from "../domain/money";
 import { MARKETPLACES } from "../domain/types";
-import type { Cotacao, Formulario, Meta, Produto, ResultadoIdeal, TipoImpostoSalvo } from "../domain/types";
-import { Abas, GuardarFixo, type Aba } from "./Abas";
+import type { Cotacao, Formulario, KitProduto, Meta, Produto, ResultadoIdeal, TipoImpostoSalvo } from "../domain/types";
+import { useEstreito } from "./useEstreito";
 import { Campo } from "./Campo";
 import { TipoImposto } from "./TipoImposto";
 import { ListaMotivos, ResultadoIdealPainel, ResultadoLucroPainel } from "./Resultado";
@@ -21,32 +21,28 @@ type Painel =
 
 export function Simulador({
   modo,
-  abaPedido,
   formulario,
   onChange,
   produtoAtual,
   produtos,
   versao,
   onSalvarSimulacao,
-  onAba,
   onEscolher,
   onUsarProduto,
-  onGuardar,
+  onUsarKit,
   tiposSalvos = [],
   tourAlvo = null,
 }: {
   modo: "ideal" | "lucro";
-  abaPedido: Aba;
   formulario: Formulario;
   onChange: (updater: (form: Formulario) => Formulario) => void;
   produtoAtual: Produto | null;
   produtos: Produto[];
   versao: number;
   onSalvarSimulacao: (nome: string, calculadora: "ideal" | "lucro", resumo: Cotacao) => void;
-  onAba: (aba: Aba) => void;
   onEscolher: () => void;
   onUsarProduto: (produto: Produto) => void;
-  onGuardar?: () => void;
+  onUsarKit: (produto: Produto, kit: KitProduto) => void;
   tiposSalvos?: TipoImpostoSalvo[];
   tourAlvo?: string | null;
 }) {
@@ -64,7 +60,7 @@ export function Simulador({
   const arrasto = useRef<{ y: number; altura: number } | null>(null);
   const sincronizando = useRef(false);
   formularioRef.current = formulario;
-  const estreito = useMediaEstreito();
+  const estreito = useEstreito();
 
   useEffect(() => {
     setNomeSimulacao((nome) => nome || formulario.nomeProduto);
@@ -148,9 +144,9 @@ export function Simulador({
         <div className="formulario">
           <section className="cabeca">
             <h2>{modo === "ideal" ? "Preço ideal" : "Lucro da venda"}</h2>
-            <div data-tour="modos">
-              <Abas aba={abaPedido} onChange={onAba} />
-            </div>
+            <p className="intro">
+              {modo === "ideal" ? "Quanto cobrar para chegar no lucro que você quer." : "Quanto sobra de um preço que você já tem."}
+            </p>
           </section>
 
           {modo === "lucro" ? (
@@ -183,7 +179,14 @@ export function Simulador({
                 </button>
               ))}
             </div>
-            <ProdutoSalvos produtos={produtos} produtoAtual={produtoAtual} onUsar={onUsarProduto} onAbrirLista={onEscolher} />
+            <ProdutoSalvos
+              produtos={produtos}
+              produtoAtual={produtoAtual}
+              quantidade={formulario.quantidade}
+              onUsar={onUsarProduto}
+              onUsarKit={onUsarKit}
+              onAbrirLista={onEscolher}
+            />
             <div className="dupla" data-tour="custo">
               <Campo label="Custo unitário" value={formulario.custoUnitario} onChange={(custoUnitario) => patch({ custoUnitario })} />
               <Campo
@@ -287,11 +290,13 @@ export function Simulador({
             </button>
           ) : null}
         </div>
-        {onGuardar ? <GuardarFixo onGuardar={onGuardar} /> : null}
       </div>
 
       {estreito ? (
-        <div className="bolhas-resultado" style={folhaAberta ? { bottom: `calc(${alturaFolha}dvh + 10px)` } : undefined}>
+        <div
+          className="bolhas-resultado"
+          style={folhaAberta ? { bottom: `calc(${alturaFolha}dvh + var(--barra-ocupada) + 10px)` } : undefined}
+        >
           {bolhas ? (
             <button type="button" className="bolha-metrica principal" onClick={() => setFolhaAberta(true)}>
               <span>{bolhas.principal.rotulo}</span>
@@ -324,13 +329,13 @@ export function Simulador({
               onPointerMove={(evento) => {
                 if (!arrasto.current) return;
                 const delta = arrasto.current.y - evento.clientY;
-                const proxima = Math.min(88, Math.max(18, arrasto.current.altura + (delta / window.innerHeight) * 100));
+                const proxima = Math.min(80, Math.max(18, arrasto.current.altura + (delta / window.innerHeight) * 100));
                 setAlturaFolha(proxima);
               }}
               onPointerUp={(evento) => {
                 if (!arrasto.current) return;
                 const delta = arrasto.current.y - evento.clientY;
-                const proxima = Math.min(88, Math.max(18, arrasto.current.altura + (delta / window.innerHeight) * 100));
+                const proxima = Math.min(80, Math.max(18, arrasto.current.altura + (delta / window.innerHeight) * 100));
                 arrasto.current = null;
                 if (proxima < 26) {
                   setFolhaAberta(false);
@@ -373,20 +378,6 @@ export function Simulador({
       ) : null}
     </div>
   );
-}
-
-function useMediaEstreito() {
-  const [estreito, setEstreito] = useState(() => (typeof window !== "undefined" ? window.matchMedia("(max-width: 979px)").matches : true));
-  useEffect(() => {
-    const media = window.matchMedia("(max-width: 979px)");
-    function atualizar() {
-      setEstreito(media.matches);
-    }
-    atualizar();
-    media.addEventListener("change", atualizar);
-    return () => media.removeEventListener("change", atualizar);
-  }, []);
-  return estreito;
 }
 
 function bolhasDoPainel(

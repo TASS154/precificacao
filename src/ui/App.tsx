@@ -1,6 +1,16 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { aplicarImpostoNoProduto, extrasNumericos, impostoDaEdicao, textoAliquota, type ImpostoEdicao } from "../domain/imposto";
-import type { BancoLocal, Cotacao, Formulario, ModoCusto, PresetImposto, Produto, SimulacaoSalva, TipoImpostoSalvo } from "../domain/types";
+import type {
+  BancoLocal,
+  Cotacao,
+  Formulario,
+  KitProduto,
+  ModoCusto,
+  PresetImposto,
+  Produto,
+  SimulacaoSalva,
+  TipoImpostoSalvo,
+} from "../domain/types";
 import { parseNumero } from "../domain/money";
 import { resumoDaCotacao, resumoValido } from "../domain/limites";
 import { mesclarBancos } from "../domain/mescla";
@@ -8,12 +18,14 @@ import * as acoes from "../state/acoesBanco";
 import { carregarNuvem, salvarNuvem, textoIgnorados } from "../nuvemSobDemanda";
 import { carregarBanco, formularioCompleto, persistirBanco } from "../storage";
 import { tutorialVisto } from "../tutorial";
-import { type Aba } from "./Abas";
+import { BarraInferior, Topo, type Aba } from "./Abas";
+import { useEstreito } from "./useEstreito";
 import { previaDoRascunho, produtoDoRascunho, rascunhoDoProduto, rascunhoVazio, type RascunhoCusto } from "./rascunho";
 const Custo = lazy(() => import("./Custo").then((m) => ({ default: m.Custo })));
 // Modais carregados sob demanda: não entram no JS do primeiro render.
 const Galeria = lazy(() => import("./Galeria").then((m) => ({ default: m.Galeria })));
 const GuardarProduto = lazy(() => import("./Galeria").then((m) => ({ default: m.GuardarProduto })));
+const Simulacoes = lazy(() => import("./Galeria").then((m) => ({ default: m.Simulacoes })));
 const Menu = lazy(() => import("./Menu").then((m) => ({ default: m.Menu })));
 import { Simulador } from "./Simulador";
 import { textoNumero } from "./resolve";
@@ -35,6 +47,8 @@ export function App() {
   const [fase, setFase] = useState<"entra" | "sai">("entra");
   const [sentido, setSentido] = useState<"avanca" | "volta">("avanca");
   const [galeriaAberta, setGaleriaAberta] = useState(false);
+  const [simulacoesAbertas, setSimulacoesAbertas] = useState(false);
+  const estreito = useEstreito();
   const [guardarAberto, setGuardarAberto] = useState(false);
   const [guardarInicial, setGuardarInicial] = useState({
     nome: "",
@@ -171,6 +185,11 @@ export function App() {
     setRascunho(rascunhoDoProduto(produto));
   }
 
+  function usarKit(produto: Produto, kit: KitProduto) {
+    setBanco((atual) => acoes.usarKit(atual, produto, kit));
+    setRascunho(rascunhoDoProduto(produto));
+  }
+
   function salvarLista(imposto: ImpostoEdicao): string | null {
     const montado = acoes.presetDaEdicao(imposto, banco.preferencias);
     if (!montado) {
@@ -293,6 +312,8 @@ export function App() {
     setAvisoSalvo("Tipo de imposto excluído.");
   }
 
+  const podeGuardar = !galeriaAberta && !guardarAberto && !simulacoesAbertas;
+
   function abrirGuardar() {
     const previa = previaDoRascunho(rascunho);
     setGuardarInicial({
@@ -374,11 +395,18 @@ export function App() {
     <div className="app">
       <main>
         <h1 className="so-leitor">Precificar — calculadora de preço para marketplaces</h1>
-        {menuAberto ? null : (
-          <button type="button" className="tour-abrir" onClick={abrirMenu}>
-            Menu
-          </button>
-        )}
+        <Topo
+          aba={aba}
+          onAba={setAba}
+          estreito={estreito}
+          sincronia={nuvemPronta ? sincronia : null}
+          onTentarDeNovo={() => sincronizar(bancoRef.current)}
+          onProdutos={() => setGaleriaAberta(true)}
+          onSimulacoes={() => setSimulacoesAbertas(true)}
+          onGuardar={podeGuardar ? abrirGuardar : undefined}
+          onMenu={menuAberto ? undefined : abrirMenu}
+          totalSimulacoes={banco.simulacoes.length}
+        />
         <Suspense fallback={null}>
           <div className={`modo-palco ${fase} ${sentido}`} key={visivel}>
             {visivel === "custo" ? (
@@ -391,43 +419,25 @@ export function App() {
                   usarProduto(produto);
                   setAba("ideal");
                 }}
-                abaPedido={aba}
-                onAba={setAba}
-                onEscolher={() => setGaleriaAberta(true)}
-                onGuardar={galeriaAberta || guardarAberto ? undefined : abrirGuardar}
               />
             ) : (
               <Simulador
                 modo={visivel}
-                abaPedido={aba}
                 formulario={banco.formulario}
                 onChange={patchForm}
                 produtoAtual={banco.produtos.find((item) => item.id === banco.formulario.produtoId) ?? null}
                 produtos={banco.produtos}
                 versao={versao}
                 onSalvarSimulacao={salvarSimulacao}
-                onAba={setAba}
                 onEscolher={() => setGaleriaAberta(true)}
-                onUsarProduto={(produto) => {
-                  usarProduto(produto);
-                }}
-                onGuardar={galeriaAberta || guardarAberto ? undefined : abrirGuardar}
+                onUsarProduto={usarProduto}
+                onUsarKit={usarKit}
                 tiposSalvos={banco.preferencias.tiposImposto}
                 tourAlvo={tourAlvo}
               />
             )}
           </div>
         </Suspense>
-        {nuvemPronta && sincronia ? (
-          <p className={`sincronia sincronia-${sincronia}`} role="status" aria-live="polite">
-            {sincronia === "salvo" ? "Salvo" : sincronia === "salvando" ? "Salvando…" : "Sem conexão — salvo no aparelho"}
-            {sincronia === "offline" ? (
-              <button type="button" className="texto" onClick={() => sincronizar(bancoRef.current)}>
-                Tentar de novo
-              </button>
-            ) : null}
-          </p>
-        ) : null}
         {nuvem === "erro" ? (
           <div className="aviso-nuvem" role="alert">
             <p>Não foi possível ler os dados da nuvem. Suas mudanças ficam só neste aparelho até a leitura dar certo.</p>
@@ -454,11 +464,18 @@ export function App() {
           <p className={avisoSaindo ? "toast saindo" : "toast"}>{avisoSalvo}</p>
         ) : null}
       </main>
+      {estreito ? (
+        <BarraInferior
+          onProdutos={() => setGaleriaAberta(true)}
+          onSimulacoes={() => setSimulacoesAbertas(true)}
+          onGuardar={podeGuardar ? abrirGuardar : undefined}
+          totalSimulacoes={banco.simulacoes.length}
+        />
+      ) : null}
       <Suspense fallback={null}>
         {galeriaAberta ? (
           <Galeria
             produtos={banco.produtos}
-            simulacoes={banco.simulacoes}
             produtoAtualId={banco.formulario.produtoId}
             onFechar={() => setGaleriaAberta(false)}
             onUsarProduto={(produto) => {
@@ -466,16 +483,34 @@ export function App() {
               if (aba === "custo") setAba("ideal");
               setGaleriaAberta(false);
             }}
+            onUsarKit={(produto, kit) => {
+              usarKit(produto, kit);
+              if (aba === "custo") setAba("ideal");
+              setGaleriaAberta(false);
+            }}
             onEditarProduto={editarProduto}
             onExcluirProduto={excluirProduto}
-            onAbrirSimulacao={(simulacao) => {
+            onNovoProduto={() => {
+              setRascunho(rascunhoVazio());
+              setAba("custo");
+              setGaleriaAberta(false);
+            }}
+          />
+        ) : null}
+
+        {simulacoesAbertas ? (
+          <Simulacoes
+            simulacoes={banco.simulacoes}
+            abaInicial={aba === "lucro" ? "lucro" : "ideal"}
+            onFechar={() => setSimulacoesAbertas(false)}
+            onAbrir={(simulacao) => {
               setBanco((atual) => ({ ...atual, formulario: formularioCompleto(structuredClone(simulacao.formulario)) }));
               setAba(simulacao.calculadora);
               setVersao((valor) => valor + 1);
-              setGaleriaAberta(false);
+              setSimulacoesAbertas(false);
             }}
-            onDuplicarSimulacao={(simulacao) => setBanco((atual) => acoes.duplicarSimulacao(atual, simulacao, crypto.randomUUID()))}
-            onExcluirSimulacao={excluirSimulacao}
+            onDuplicar={(simulacao) => setBanco((atual) => acoes.duplicarSimulacao(atual, simulacao, crypto.randomUUID()))}
+            onExcluir={excluirSimulacao}
           />
         ) : null}
 

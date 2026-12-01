@@ -204,7 +204,7 @@ service cloud.firestore {
 
     function produtoValido(produtoId) {
       let data = request.resource.data;
-      return data.keys().hasOnly(['id', 'nome', 'modo', 'materiais', 'aquisicao', 'outros', 'perda', 'embalagem', 'custoUnitario', 'impostoPresetId', 'impostoNome', 'impostoCnpj', 'impostoAliquota', 'impostoBase', 'valorNota', 'impostosExtras', 'atualizadoEm'])
+      return data.keys().hasOnly(['id', 'nome', 'modo', 'materiais', 'aquisicao', 'outros', 'perda', 'embalagem', 'custoUnitario', 'impostoPresetId', 'impostoNome', 'impostoCnpj', 'impostoAliquota', 'impostoBase', 'valorNota', 'impostosExtras', 'kits', 'atualizadoEm'])
         && data.id == produtoId
         && textoCheio(data.id, 80)
         && textoCheio(data.nome, 160)
@@ -222,6 +222,7 @@ service cloud.firestore {
         && (!('impostoBase' in data) || data.impostoBase in ['venda', 'nota'])
         && (!('valorNota' in data) || naoNegativo(data.valorNota))
         && (!('impostosExtras' in data) || listaImpostosNumero(data.impostosExtras))
+        && (!('kits' in data) || listaAte(data.kits, 10))
         && data.atualizadoEm == request.time;
     }
 

@@ -134,3 +134,40 @@ describe("simulações", () => {
     expect(acoes.restaurarSimulacao(sem, removida!).simulacoes.map((s) => s.id)).toEqual(["s2", "s1"]);
   });
 });
+
+describe("kits", () => {
+  const caderno = produto("c", {
+    modo: "fabricacao",
+    materiais: [{ id: "m", descricao: "capa", valor: 10 }],
+    aquisicao: 0,
+    embalagem: 1,
+    custoUnitario: 11,
+    kits: [{ id: "k3", quantidade: 3, embalagem: 2, perda: 0 }],
+  });
+
+  it("usarKit põe unidade sem embalagem, quantidade e embalagem do kit; usarProduto volta para 1", () => {
+    const b = acoes.usarKit(banco({ produtos: [caderno] }), caderno, caderno.kits![0]);
+    expect(b.formulario).toMatchObject({ produtoId: "c", custoUnitario: "10,00", quantidade: "3", embalagemKit: "2,00" });
+    expect(b.formulario.nomeProduto).toBe("Produto c — kit 3");
+    expect(acoes.kitNoFormulario(b, caderno)?.id).toBe("k3");
+    const unidade = acoes.usarProduto(b, caderno);
+    expect(unidade.formulario).toMatchObject({ custoUnitario: "11,00", quantidade: "1", embalagemKit: "" });
+  });
+
+  it("rascunho com kits ida e volta, e recusa kit repetido", async () => {
+    const { produtoDoRascunho, rascunhoDoProduto } = await import("../ui/rascunho");
+    const rascunho = rascunhoDoProduto(caderno);
+    const volta = produtoDoRascunho(rascunho);
+    expect(volta.ok && volta.produto.kits).toEqual(caderno.kits);
+    const repetido = produtoDoRascunho({ ...rascunho, kits: [...rascunho.kits, { ...rascunho.kits[0], id: "outro" }] });
+    expect(repetido.ok).toBe(false);
+  });
+
+  it("validação da nuvem aceita kits e recusa kit de 1 unidade", async () => {
+    const { problemaDoProduto } = await import("../domain/validacao");
+    const { produtoParaNuvem } = await import("../nuvemDados");
+    expect(problemaDoProduto(produtoParaNuvem(caderno)!)).toBeNull();
+    const ruim = produtoParaNuvem({ ...caderno, kits: [{ id: "k", quantidade: 1, embalagem: 0, perda: 0 }] })!;
+    expect(problemaDoProduto(ruim)).toMatch(/kit/);
+  });
+});

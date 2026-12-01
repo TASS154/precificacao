@@ -174,7 +174,18 @@ export interface Produto {
   impostoBase?: BaseTributavel;
   valorNota?: number;
   impostosExtras?: { id: string; nome: string; aliquota: number }[];
+  /** Kits do mesmo produto (3, 5, 10 un.), cada um com a própria embalagem e perda. */
+  kits?: KitProduto[];
   atualizadoEm: string;
+}
+
+export interface KitProduto {
+  id: string;
+  quantidade: number;
+  /** Embalagem do kit inteiro; substitui a embalagem unitária. */
+  embalagem: number;
+  /** Perda em % (quase sempre 0 em kit). */
+  perda: number;
 }
 
 export interface SimulacaoSalva {

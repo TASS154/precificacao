@@ -84,6 +84,7 @@ it("pior caso de produto, simulação e estado cabe no orçamento com folga", as
         impostoBase: "nota",
         valorNota: 1,
         impostosExtras: Array.from({ length: 10 }, (_, i) => ({ id: `x${i}`, nome: "i", aliquota: 1 })),
+        kits: Array.from({ length: 10 }, (_, i) => ({ id: `k${i}`, quantidade: i + 2, embalagem: 1, perda: 0 })),
         atualizadoEm: "",
       })!,
     );

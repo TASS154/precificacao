@@ -51,6 +51,7 @@ export function produtoParaNuvem(produto: Produto): Record<string, unknown> | nu
     ...(produto.impostoBase === "nota" || produto.impostoBase === "venda" ? { impostoBase: produto.impostoBase } : {}),
     ...(typeof produto.valorNota === "number" ? { valorNota: produto.valorNota } : {}),
     ...(Array.isArray(produto.impostosExtras) && produto.impostosExtras.length ? { impostosExtras: produto.impostosExtras } : {}),
+    ...(Array.isArray(produto.kits) && produto.kits.length ? { kits: produto.kits } : {}),
   });
 }
 

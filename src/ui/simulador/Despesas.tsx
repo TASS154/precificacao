@@ -1,4 +1,5 @@
 import { LIMITES } from "../../domain/limites";
+import { formatPercent } from "../../domain/money";
 import { CampoNumero, Check } from "../Campo";
 import type { Despesa, Formulario } from "../../domain/types";
 
@@ -6,7 +7,7 @@ const BASES: { id: Despesa["base"]; nome: string }[] = [
   { id: "preco_efetivo", nome: "Preço efetivo" },
   { id: "preco_anuncio", nome: "Preço do anúncio" },
   { id: "custo", nome: "Custo" },
-  { id: "repasse", nome: "Repasse" },
+  { id: "repasse", nome: "Repasse (valor de saque)" },
 ];
 
 export function Despesas({
@@ -72,9 +73,9 @@ export function Despesas({
             type="button"
             className="secundario"
             disabled={cheio}
-            onClick={() => adicionar({ nome: "Gestor", tipo: "percentual", base: "preco_efetivo" })}
+            onClick={() => adicionar({ nome: "Comissão da loja", tipo: "percentual", base: "repasse", valor: 10 })}
           >
-            Gestor
+            Comissão da loja
           </button>
           <button
             type="button"
@@ -146,6 +147,11 @@ export function Despesas({
                 </select>
               </label>
             </div>
+            {despesa.tipo === "percentual" && despesa.base === "repasse" ? (
+              <p className="apoio">
+                {formatPercent(despesa.valor)} do que a plataforma repassa (preço menos comissão e taxa fixa), antes de imposto e custo.
+              </p>
+            ) : null}
             <div className="linha-acoes">
               <Check
                 checked={despesa.noRepasse}
