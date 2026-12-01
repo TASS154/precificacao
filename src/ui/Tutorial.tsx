@@ -47,7 +47,7 @@ const PASSOS: Passo[] = [
     alvo: "imposto",
     titulo: "Imposto desta conta",
     texto:
-      "Escolha o tipo (já vem com uma alíquota sugerida) e ajuste se precisar. Imposto do item e da empresa são independentes; detalhes da empresa ficam no +.",
+      "Escolha o tipo (já vem com uma alíquota sugerida) e ajuste se precisar. Imposto do item e da empresa são independentes; detalhes da empresa ficam em Guardar.",
   },
   {
     modo: "ideal",
@@ -81,7 +81,7 @@ const PASSOS: Passo[] = [
     alvo: "despesas",
     titulo: "Gastos à parte",
     texto:
-      "Ads, afiliados, gestor ou antecipação, se existirem. Cada um pode ser um percentual ou um valor fixo, e você escolhe sobre o que ele incide.",
+      "Ads, afiliados, comissão da loja ou antecipação, se existirem. Cada um pode ser um percentual ou um valor fixo, e você escolhe sobre o que ele incide.",
   },
   {
     modo: "ideal",
@@ -124,7 +124,7 @@ const PASSOS: Passo[] = [
     modo: "lucro",
     alvo: "imposto",
     titulo: "Imposto desta conta",
-    texto: "Tipo e alíquota desta venda. CNPJ e base da empresa ficam no +.",
+    texto: "Tipo e alíquota desta venda. CNPJ e base da empresa ficam em Guardar.",
   },
   {
     modo: "lucro",
@@ -148,7 +148,7 @@ const PASSOS: Passo[] = [
     modo: "lucro",
     alvo: "despesas",
     titulo: "Gastos à parte",
-    texto: "Ads, afiliados, gestor ou antecipação entram no que sobra, se você usar.",
+    texto: "Ads, afiliados, comissão da loja ou antecipação entram no que sobra, se você usar.",
   },
   {
     modo: "lucro",
@@ -213,7 +213,7 @@ const PASSOS: Passo[] = [
   {
     modo: "custo",
     alvo: "guardar",
-    titulo: "O botão +",
+    titulo: "Guardar produto",
     texto: "Abre o que fica salvo: o item, o imposto só deste produto e o imposto da empresa.",
   },
   {

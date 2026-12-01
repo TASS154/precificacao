@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { MARKETPLACES } from "../domain/types";
 import { cnpjCompleto, mascaraCnpj, type ImpostoEdicao } from "../domain/imposto";
 import { LIMITES } from "../domain/limites";
@@ -7,43 +7,8 @@ import { custoDoKit } from "../domain/cost";
 import type { KitProduto, PresetImposto, Produto, SimulacaoSalva, TipoImpostoSalvo } from "../domain/types";
 import { Campo } from "./Campo";
 import { ImpostoEmpresa, ImpostoItem } from "./ImpostoCampos";
-import { useDialogo } from "./useDialogo";
-
-function Modal({
-  titulo,
-  onFechar,
-  children,
-  estreito = false,
-}: {
-  titulo: string;
-  onFechar: () => void;
-  children: ReactNode;
-  estreito?: boolean;
-}) {
-  const dialogo = useDialogo<HTMLDivElement>(onFechar);
-
-  return (
-    <div className="cortina" onClick={onFechar}>
-      <div
-        ref={dialogo}
-        tabIndex={-1}
-        className={estreito ? "painel-modal estreito" : "painel-modal"}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="titulo-modal"
-        onClick={(evento) => evento.stopPropagation()}
-      >
-        <div className="modal-topo">
-          <h2 id="titulo-modal">{titulo}</h2>
-          <button type="button" className="texto" onClick={onFechar}>
-            Fechar
-          </button>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-}
+import { Modal } from "./Modal";
+import { Segmentos } from "./Segmentos";
 
 function rotuloImposto(produto: Produto): string {
   if (produto.impostoAliquota == null && !produto.impostoNome) return "Sem imposto";
@@ -95,6 +60,7 @@ export function Galeria({
   onEditarProduto,
   onExcluirProduto,
   onNovoProduto,
+  saindo = false,
 }: {
   produtos: Produto[];
   produtoAtualId: string | null;
@@ -104,6 +70,7 @@ export function Galeria({
   onEditarProduto: (produto: Produto) => void;
   onExcluirProduto: (id: string) => void;
   onNovoProduto: () => void;
+  saindo?: boolean;
 }) {
   const [busca, setBusca] = useState("");
   const [confirmar, setConfirmar] = useState<string | null>(null);
@@ -123,32 +90,28 @@ export function Galeria({
   }
 
   return (
-    <Modal titulo={`Produtos salvos${produtos.length ? ` (${produtos.length})` : ""}`} onFechar={onFechar}>
+    <Modal titulo={`Produtos salvos${produtos.length ? ` (${produtos.length})` : ""}`} onFechar={onFechar} saindo={saindo}>
       <div className="galeria-barra">
         <Busca valor={busca} onChange={setBusca} rotulo="Buscar produto" />
-        <div className="segmentos pequeno" role="group" aria-label="Exibição">
-          <button
-            type="button"
-            className={visao === "lista" ? "segmento ativo" : "segmento"}
-            aria-pressed={visao === "lista"}
-            onClick={() => trocarVisao("lista")}
-          >
-            Lista
-          </button>
-          <button
-            type="button"
-            className={visao === "grade" ? "segmento ativo" : "segmento"}
-            aria-pressed={visao === "grade"}
-            onClick={() => trocarVisao("grade")}
-          >
-            Grade
-          </button>
-        </div>
+        <Segmentos
+          rotulo="Exibição"
+          pequeno
+          valor={visao}
+          opcoes={[
+            { id: "lista", nome: "Lista" },
+            { id: "grade", nome: "Grade" },
+          ]}
+          onChange={trocarVisao}
+        />
       </div>
       {filtrados.length ? (
         <ul className={visao === "lista" ? "registros" : "registros grade-cartoes"}>
-          {filtrados.map((produto) => (
-            <li key={produto.id} className={produto.id === produtoAtualId ? "registro atual" : "registro"}>
+          {filtrados.map((produto, indice) => (
+            <li
+              key={produto.id}
+              className={produto.id === produtoAtualId ? "registro atual" : "registro"}
+              style={{ "--i": Math.min(indice, 12) } as CSSProperties}
+            >
               <button type="button" className="registro-abrir" onClick={() => onUsarProduto(produto)}>
                 <strong>{produto.nome}</strong>
                 <span className="registro-detalhe">{rotuloImposto(produto)}</span>
@@ -198,6 +161,7 @@ export function Simulacoes({
   onAbrir,
   onDuplicar,
   onExcluir,
+  saindo = false,
 }: {
   simulacoes: SimulacaoSalva[];
   abaInicial: "ideal" | "lucro";
@@ -205,6 +169,7 @@ export function Simulacoes({
   onAbrir: (simulacao: SimulacaoSalva) => void;
   onDuplicar: (simulacao: SimulacaoSalva) => void;
   onExcluir: (id: string) => void;
+  saindo?: boolean;
 }) {
   const [busca, setBusca] = useState("");
   const [aba, setAba] = useState<"ideal" | "lucro">(abaInicial);
@@ -217,31 +182,22 @@ export function Simulacoes({
     .sort((a, b) => b.criadaEm.localeCompare(a.criadaEm));
 
   return (
-    <Modal titulo="Simulações salvas" onFechar={onFechar}>
-      <div className="segmentos" role="tablist" aria-label="Calculadora">
-        {(
-          [
-            ["ideal", "Preço"],
-            ["lucro", "Lucro"],
-          ] as const
-        ).map(([id, rotulo]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={aba === id}
-            className={aba === id ? "segmento ativo" : "segmento"}
-            onClick={() => setAba(id)}
-          >
-            {rotulo} <span className="contador">{daAba(id).length}</span>
-          </button>
-        ))}
-      </div>
+    <Modal titulo="Simulações salvas" onFechar={onFechar} saindo={saindo}>
+      <Segmentos
+        rotulo="Calculadora"
+        abas
+        valor={aba}
+        opcoes={[
+          { id: "ideal", nome: "Preço", extra: daAba("ideal").length },
+          { id: "lucro", nome: "Lucro", extra: daAba("lucro").length },
+        ]}
+        onChange={setAba}
+      />
       <Busca valor={busca} onChange={setBusca} rotulo="Buscar simulação" />
       {filtradas.length ? (
         <ul className="registros">
-          {filtradas.map((simulacao) => (
-            <li key={simulacao.id} className="registro">
+          {filtradas.map((simulacao, indice) => (
+            <li key={simulacao.id} className="registro" style={{ "--i": Math.min(indice, 12) } as CSSProperties}>
               <button type="button" className="registro-abrir" onClick={() => onAbrir(simulacao)}>
                 <strong>{simulacao.nome}</strong>
                 <span className="registro-detalhe">
@@ -289,6 +245,7 @@ export function GuardarProduto({
   onGuardar,
   onSalvarLista,
   onExcluirPreset,
+  saindo = false,
 }: {
   inicial: { nome: string; custo: string; imposto: ImpostoEdicao };
   presets: PresetImposto[];
@@ -299,6 +256,7 @@ export function GuardarProduto({
   onGuardar: (dados: { nome: string; custo: number; imposto: ImpostoEdicao; tipoEmpresa: string; aliquotaEmpresa: string }) => void;
   onSalvarLista: (imposto: ImpostoEdicao) => string | null;
   onExcluirPreset?: (id: string) => void;
+  saindo?: boolean;
 }) {
   const [nome, setNome] = useState(inicial.nome);
   const [custo, setCusto] = useState(inicial.custo);
@@ -374,27 +332,18 @@ export function GuardarProduto({
   }
 
   return (
-    <Modal titulo="Guardar" onFechar={onFechar}>
-      <div className="chips" role="tablist" aria-label="O que guardar">
-        {(
-          [
-            ["item", "Item"],
-            ["item-imposto", "Imposto do item"],
-            ["empresa", "Imposto da empresa"],
-          ] as const
-        ).map(([id, rotulo]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            className={parte === id ? "chip ativo" : "chip"}
-            aria-selected={parte === id}
-            onClick={() => setParte(id)}
-          >
-            {rotulo}
-          </button>
-        ))}
-      </div>
+    <Modal titulo="Guardar produto" onFechar={onFechar} saindo={saindo}>
+      <Segmentos
+        rotulo="O que guardar"
+        abas
+        valor={parte}
+        opcoes={[
+          { id: "item", nome: "Item" },
+          { id: "item-imposto", nome: "Imposto do item" },
+          { id: "empresa", nome: "Empresa" },
+        ]}
+        onChange={setParte}
+      />
       <div className="painel-troca" key={parte} data-tour={`guardar-${parte}`}>
         {parte === "item" ? (
           <>

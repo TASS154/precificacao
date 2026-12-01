@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { calcularPrecoIdeal, cotar } from "../domain/engine";
 import { impostoDiverge, textoAliquota } from "../domain/imposto";
-import { formatBRL } from "../domain/money";
+import { formatBRL, parseNumero } from "../domain/money";
 import { MARKETPLACES } from "../domain/types";
-import type { Cotacao, Formulario, KitProduto, Meta, Produto, ResultadoIdeal, TipoImpostoSalvo } from "../domain/types";
+import type { Cotacao, Formulario, Meta, Produto, ResultadoIdeal, TipoImpostoSalvo } from "../domain/types";
+import { FolhaResultado } from "./FolhaResultado";
 import { useEstreito } from "./useEstreito";
 import { Campo } from "./Campo";
 import { TipoImposto } from "./TipoImposto";
 import { ListaMotivos, ResultadoIdealPainel, ResultadoLucroPainel } from "./Resultado";
 import { sincronizarMetas, resolver } from "./resolve";
 import { Despesas } from "./simulador/Despesas";
-import { ProdutoSalvos } from "./simulador/ProdutoSalvos";
 import { Regras } from "./simulador/Regras";
 
 type Painel =
@@ -24,12 +24,9 @@ export function Simulador({
   formulario,
   onChange,
   produtoAtual,
-  produtos,
   versao,
   onSalvarSimulacao,
   onEscolher,
-  onUsarProduto,
-  onUsarKit,
   tiposSalvos = [],
   tourAlvo = null,
 }: {
@@ -37,33 +34,30 @@ export function Simulador({
   formulario: Formulario;
   onChange: (updater: (form: Formulario) => Formulario) => void;
   produtoAtual: Produto | null;
-  produtos: Produto[];
   versao: number;
   onSalvarSimulacao: (nome: string, calculadora: "ideal" | "lucro", resumo: Cotacao) => void;
   onEscolher: () => void;
-  onUsarProduto: (produto: Produto) => void;
-  onUsarKit: (produto: Produto, kit: KitProduto) => void;
   tiposSalvos?: TipoImpostoSalvo[];
   tourAlvo?: string | null;
 }) {
   const [painel, setPainel] = useState<Painel>({ tipo: "vazio" });
   const [nomeSimulacao, setNomeSimulacao] = useState(formulario.nomeProduto);
+  // Enquanto a pessoa não digita um nome próprio, ele acompanha o produto.
+  const nomeEditado = useRef(false);
   const [baseCalculada, setBaseCalculada] = useState("");
   const [avancados, setAvancados] = useState(formulario.referencia !== "lucro");
   const [taxasAbertas, setTaxasAbertas] = useState(false);
   const [despesasAbertas, setDespesasAbertas] = useState(false);
   const [folhaAberta, setFolhaAberta] = useState(false);
-  const [alturaFolha, setAlturaFolha] = useState(52);
   const ancora = useRef<HTMLDivElement>(null);
   const formularioRef = useRef(formulario);
   const modoAnterior = useRef(modo);
-  const arrasto = useRef<{ y: number; altura: number } | null>(null);
   const sincronizando = useRef(false);
   formularioRef.current = formulario;
   const estreito = useEstreito();
 
   useEffect(() => {
-    setNomeSimulacao((nome) => nome || formulario.nomeProduto);
+    if (!nomeEditado.current) setNomeSimulacao(formulario.nomeProduto);
   }, [formulario.nomeProduto]);
 
   useEffect(() => {
@@ -80,6 +74,11 @@ export function Simulador({
     setFolhaAberta(false);
   }, [modo]);
 
+  function mudarNome(nome: string) {
+    nomeEditado.current = nome.trim() !== "";
+    setNomeSimulacao(nome);
+  }
+
   function patch(parcial: Partial<Formulario>) {
     onChange((atual) => ({ ...atual, ...parcial }));
   }
@@ -91,7 +90,6 @@ export function Simulador({
       setPainel({ tipo: "motivos", motivos: resolvido.motivos });
       setBaseCalculada(JSON.stringify(form));
       setFolhaAberta(true);
-      setAlturaFolha(42);
       ancora.current?.scrollTo({ top: 0 });
       return;
     }
@@ -113,7 +111,6 @@ export function Simulador({
       sincronizando.current = false;
     }, 0);
     setFolhaAberta(true);
-    setAlturaFolha(52);
     ancora.current?.scrollTo({ top: 0 });
   }
 
@@ -130,12 +127,12 @@ export function Simulador({
     return () => window.clearTimeout(timer);
   }, [formulario, desatualizado]);
 
-  const custoNumero = Number(formulario.custoUnitario.replace(/\./g, "").replace(",", "."));
+  const custoNumero = parseNumero(formulario.custoUnitario);
   const bolhas = bolhasDoPainel(painel);
   const custoDiferente =
     formulario.produtoId != null &&
     formulario.custoOrigem != null &&
-    Number.isFinite(custoNumero) &&
+    custoNumero != null &&
     Math.abs(custoNumero - formulario.custoOrigem) > 0.001;
 
   return (
@@ -144,9 +141,24 @@ export function Simulador({
         <div className="formulario">
           <section className="cabeca">
             <h2>{modo === "ideal" ? "Preço ideal" : "Lucro da venda"}</h2>
-            <p className="intro">
-              {modo === "ideal" ? "Quanto cobrar para chegar no lucro que você quer." : "Quanto sobra de um preço que você já tem."}
-            </p>
+            {produtoAtual ? (
+              <p className="produto-atual">
+                <span>
+                  <small>Produto</small>
+                  <strong>{formulario.nomeProduto || produtoAtual.nome}</strong>
+                </span>
+                <button type="button" className="texto" onClick={onEscolher}>
+                  Trocar
+                </button>
+              </p>
+            ) : (
+              <p className="intro">
+                {modo === "ideal" ? "Quanto cobrar para chegar no lucro que você quer." : "Quanto sobra de um preço que você já tem."}{" "}
+                <button type="button" className="texto embutido" onClick={onEscolher}>
+                  Usar um produto salvo
+                </button>
+              </p>
+            )}
           </section>
 
           {modo === "lucro" ? (
@@ -179,14 +191,6 @@ export function Simulador({
                 </button>
               ))}
             </div>
-            <ProdutoSalvos
-              produtos={produtos}
-              produtoAtual={produtoAtual}
-              quantidade={formulario.quantidade}
-              onUsar={onUsarProduto}
-              onUsarKit={onUsarKit}
-              onAbrirLista={onEscolher}
-            />
             <div className="dupla" data-tour="custo">
               <Campo label="Custo unitário" value={formulario.custoUnitario} onChange={(custoUnitario) => patch({ custoUnitario })} />
               <Campo
@@ -292,108 +296,56 @@ export function Simulador({
         </div>
       </div>
 
-      {estreito ? (
-        <div
-          className="bolhas-resultado"
-          style={folhaAberta ? { bottom: `calc(${alturaFolha}dvh + var(--barra-ocupada) + 10px)` } : undefined}
-        >
-          {bolhas ? (
-            <button type="button" className="bolha-metrica principal" onClick={() => setFolhaAberta(true)}>
-              <span>{bolhas.principal.rotulo}</span>
-              <strong>{bolhas.principal.valor}</strong>
-            </button>
-          ) : null}
-          <button type="button" className="bolha-metrica acao" data-tour="calcular" onClick={executar}>
-            <span>Calcular</span>
-            <strong>{modo === "ideal" ? "Preço" : "Lucro"}</strong>
-          </button>
-        </div>
-      ) : null}
-
-      {!estreito || folhaAberta ? (
-        <div
-          className={["resultado-coluna", painel.tipo === "vazio" ? "compacta" : "", estreito ? "folha aberta" : ""]
-            .filter(Boolean)
-            .join(" ")}
-          style={estreito ? { height: `${alturaFolha}dvh` } : undefined}
-          ref={ancora}
-          data-tour="resultado"
-        >
-          {estreito ? (
-            <div
-              className="folha-pega"
-              onPointerDown={(evento) => {
-                arrasto.current = { y: evento.clientY, altura: alturaFolha };
-                (evento.target as HTMLElement).setPointerCapture(evento.pointerId);
-              }}
-              onPointerMove={(evento) => {
-                if (!arrasto.current) return;
-                const delta = arrasto.current.y - evento.clientY;
-                const proxima = Math.min(80, Math.max(18, arrasto.current.altura + (delta / window.innerHeight) * 100));
-                setAlturaFolha(proxima);
-              }}
-              onPointerUp={(evento) => {
-                if (!arrasto.current) return;
-                const delta = arrasto.current.y - evento.clientY;
-                const proxima = Math.min(80, Math.max(18, arrasto.current.altura + (delta / window.innerHeight) * 100));
-                arrasto.current = null;
-                if (proxima < 26) {
-                  setFolhaAberta(false);
-                  return;
-                }
-                setAlturaFolha(proxima);
-              }}
-            >
-              <span />
-            </div>
-          ) : null}
-          {!estreito && painel.tipo === "vazio" ? (
-            <section className="resultado espera">
-              <p className="kicker">Resultado</p>
-              <p>O cálculo aparece aqui.</p>
-            </section>
-          ) : null}
-          {painel.tipo === "motivos" ? <ListaMotivos motivos={painel.motivos} /> : null}
-          {painel.tipo === "ideal" ? (
-            <ResultadoIdealPainel
-              resultado={painel.resultado}
-              meta={painel.meta}
-              nomeSimulacao={nomeSimulacao}
-              onNome={setNomeSimulacao}
-              onSalvar={() => {
-                if (painel.resultado.cotacao) onSalvarSimulacao(nomeSimulacao, "ideal", painel.resultado.cotacao);
-              }}
-            />
-          ) : null}
-          {painel.tipo === "lucro" ? (
-            <ResultadoLucroPainel
-              cotacao={painel.cotacao}
-              meta={painel.meta}
-              nomeSimulacao={nomeSimulacao}
-              onNome={setNomeSimulacao}
-              onSalvar={() => onSalvarSimulacao(nomeSimulacao, "lucro", painel.cotacao)}
-            />
-          ) : null}
-        </div>
-      ) : null}
+      <FolhaResultado
+        estreito={estreito}
+        aberta={folhaAberta}
+        onAberta={setFolhaAberta}
+        alturaPadrao={painel.tipo === "motivos" ? 42 : 52}
+        principal={bolhas}
+        acao={modo === "ideal" ? "Preço" : "Lucro"}
+        onCalcular={executar}
+        compacta={painel.tipo === "vazio"}
+        tour="resultado"
+        rolagem={ancora}
+      >
+        {!estreito && painel.tipo === "vazio" ? (
+          <section className="resultado espera">
+            <p className="kicker">Resultado</p>
+            <p>O cálculo aparece aqui.</p>
+          </section>
+        ) : null}
+        {painel.tipo === "motivos" ? <ListaMotivos motivos={painel.motivos} /> : null}
+        {painel.tipo === "ideal" ? (
+          <ResultadoIdealPainel
+            resultado={painel.resultado}
+            meta={painel.meta}
+            nomeSimulacao={nomeSimulacao}
+            onNome={mudarNome}
+            onSalvar={() => {
+              if (painel.resultado.cotacao) onSalvarSimulacao(nomeSimulacao, "ideal", painel.resultado.cotacao);
+            }}
+          />
+        ) : null}
+        {painel.tipo === "lucro" ? (
+          <ResultadoLucroPainel
+            cotacao={painel.cotacao}
+            meta={painel.meta}
+            nomeSimulacao={nomeSimulacao}
+            onNome={mudarNome}
+            onSalvar={() => onSalvarSimulacao(nomeSimulacao, "lucro", painel.cotacao)}
+          />
+        ) : null}
+      </FolhaResultado>
     </div>
   );
 }
 
-function bolhasDoPainel(
-  painel: Painel,
-): { principal: { rotulo: string; valor: string }; secundaria: { rotulo: string; valor: string } } | null {
+function bolhasDoPainel(painel: Painel): { rotulo: string; valor: string } | null {
   if (painel.tipo === "ideal" && painel.resultado.ok && painel.resultado.cotacao) {
-    return {
-      principal: { rotulo: "Preço ideal efetivo", valor: formatBRL(painel.resultado.cotacao.precoEfetivo) },
-      secundaria: { rotulo: "Lucro", valor: formatBRL(painel.resultado.cotacao.lucro) },
-    };
+    return { rotulo: "Preço ideal", valor: formatBRL(painel.resultado.cotacao.precoEfetivo) };
   }
   if (painel.tipo === "lucro" && painel.cotacao.ok) {
-    return {
-      principal: { rotulo: "Lucro da venda", valor: formatBRL(painel.cotacao.lucro) },
-      secundaria: { rotulo: "Repasse", valor: formatBRL(painel.cotacao.repasse) },
-    };
+    return { rotulo: "Lucro da venda", valor: formatBRL(painel.cotacao.lucro) };
   }
   return null;
 }
