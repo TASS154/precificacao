@@ -17,8 +17,10 @@ import {
   textoAliquota,
   type ImpostoEdicao,
 } from "../domain/imposto";
+import { custoDoKit } from "../domain/cost";
+import { LIMITES } from "../domain/limites";
 import { parseNumero } from "../domain/money";
-import type { BancoLocal, Preferencias, PresetImposto, Produto, SimulacaoSalva, TipoImpostoSalvo } from "../domain/types";
+import type { BancoLocal, KitProduto, Preferencias, PresetImposto, Produto, SimulacaoSalva, TipoImpostoSalvo } from "../domain/types";
 import { textoNumero } from "../ui/resolve";
 
 function substituirOuIncluir(produtos: Produto[], produto: Produto): Produto[] {
@@ -29,14 +31,45 @@ function substituirOuIncluir(produtos: Produto[], produto: Produto): Produto[] {
 
 /** Coloca o produto (custo e imposto salvos nele) no formulário da calculadora. */
 export function usarProduto(banco: BancoLocal, produto: Produto): BancoLocal {
+  // Vindo de um kit, volta para a unidade; senão mantém o kit que a pessoa digitou.
+  const anterior = banco.produtos.find((item) => item.id === banco.formulario.produtoId) ?? null;
+  const saiDeKit = kitNoFormulario(banco, anterior) != null;
   return {
     ...banco,
     formulario: {
       ...formularioDoProduto(banco.formulario, produto),
       custoOrigem: produto.custoUnitario,
       custoUnitario: textoNumero(produto.custoUnitario),
+      ...(saiDeKit ? { quantidade: "1", embalagemKit: "" } : {}),
     },
   };
+}
+
+/**
+ * Coloca um kit do produto no formulário: custo de cada unidade do kit,
+ * quantidade e embalagem do kit. O "produto atual" continua sendo o mesmo.
+ */
+export function usarKit(banco: BancoLocal, produto: Produto, kit: KitProduto): BancoLocal {
+  const custo = custoDoKit(produto, kit);
+  if (!custo.ok) return usarProduto(banco, produto);
+  return {
+    ...banco,
+    formulario: {
+      ...formularioDoProduto(banco.formulario, produto),
+      nomeProduto: `${produto.nome} — kit ${custo.quantidade}`.slice(0, LIMITES.nomeProduto),
+      custoOrigem: custo.unitario,
+      custoUnitario: textoNumero(custo.unitario),
+      quantidade: String(custo.quantidade),
+      embalagemKit: textoNumero(custo.embalagem),
+    },
+  };
+}
+
+/** Kit do produto que o formulário está usando agora, se houver. */
+export function kitNoFormulario(banco: Pick<BancoLocal, "formulario">, produto: Produto | null): KitProduto | null {
+  if (!produto?.kits?.length) return null;
+  const quantidade = parseNumero(banco.formulario.quantidade);
+  return produto.kits.find((kit) => kit.quantidade === quantidade) ?? null;
 }
 
 /** Empresa (preset) montada a partir da edição; null se faltar tipo ou alíquota válida. */

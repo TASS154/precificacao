@@ -7,6 +7,8 @@ export const LIMITES = {
   materiais: 20,
   outros: 20,
   impostosExtras: 10,
+  kits: 10,
+  kitQuantidade: 1000,
   presets: 15,
   tipos: 30,
   id: 80,

@@ -235,3 +235,57 @@ describe("custo do produto", () => {
     expect(custo.ok).toBe(false);
   });
 });
+
+describe("comissão da loja sobre o repasse", () => {
+  const comissao = {
+    id: "loja",
+    nome: "Comissão da loja",
+    tipo: "percentual" as const,
+    base: "repasse" as const,
+    valor: 10,
+    ativa: true,
+    noRepasse: false,
+  };
+
+  it("Shopee R$ 50: 10% de (50 − 20% − R$ 4,50), antes do imposto e do custo", () => {
+    const cotacao = cotar(entradaBase({ marketplace: "shopee", precoEfetivo: 50, precoAnuncio: 50, despesas: [comissao] }));
+    // valor de saque = 50 − 10 − 4,50 = 35,50 → comissão 3,55
+    expect(linha("loja", cotacao)).toBe(3.55);
+    expect(cotacao.repasse).toBe(35.5);
+    expect(cotacao.lucro).toBe(31 - 3.55);
+  });
+
+  it("TikTok R$ 100: 10% do repasse de R$ 82", () => {
+    const cotacao = cotar(entradaBase({ marketplace: "tiktok", precoEfetivo: 100, precoAnuncio: 100, despesas: [comissao] }));
+    expect(linha("loja", cotacao)).toBe(8.2);
+  });
+
+  it("preço ideal cobre a comissão e ainda entrega o lucro pedido", () => {
+    const entrada = entradaBase({ marketplace: "shopee", despesas: [comissao] });
+    const resultado = calcularPrecoIdeal(entrada, { tipo: "lucro", valor: 20 });
+    expect(resultado.cotacao?.lucro).toBeGreaterThanOrEqual(20);
+    expect(resultado.cotacao?.lucro).toBeLessThan(20.05);
+  });
+});
+
+describe("custo de kit", () => {
+  const base = { modo: "fabricacao" as const, materiais: [{ id: "a", descricao: "capa", valor: 10 }], aquisicao: 0, outros: [] };
+
+  it("soma as unidades sem a embalagem unitária e com a embalagem do kit", async () => {
+    const { custoDoKit } = await import("./cost");
+    expect(custoDoKit(base, { quantidade: 3, embalagem: 2, perda: 0 })).toEqual({
+      ok: true,
+      quantidade: 3,
+      unitario: 10,
+      embalagem: 2,
+      total: 32,
+    });
+  });
+
+  it("aplica a perda do kit e recusa kit de 1 unidade", async () => {
+    const { custoDoKit } = await import("./cost");
+    const comPerda = custoDoKit(base, { quantidade: 5, embalagem: 0, perda: 20 });
+    expect(comPerda.ok && comPerda.total).toBe(62.5);
+    expect(custoDoKit(base, { quantidade: 1, embalagem: 0, perda: 0 }).ok).toBe(false);
+  });
+});

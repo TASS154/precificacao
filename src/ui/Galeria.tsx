@@ -3,7 +3,8 @@ import { MARKETPLACES } from "../domain/types";
 import { cnpjCompleto, mascaraCnpj, type ImpostoEdicao } from "../domain/imposto";
 import { LIMITES } from "../domain/limites";
 import { formatBRL, formatPercent, parseNumero } from "../domain/money";
-import type { PresetImposto, Produto, SimulacaoSalva, TipoImpostoSalvo } from "../domain/types";
+import { custoDoKit } from "../domain/cost";
+import type { KitProduto, PresetImposto, Produto, SimulacaoSalva, TipoImpostoSalvo } from "../domain/types";
 import { Campo } from "./Campo";
 import { ImpostoEmpresa, ImpostoItem } from "./ImpostoCampos";
 import { useDialogo } from "./useDialogo";
@@ -53,117 +54,227 @@ function rotuloImposto(produto: Produto): string {
   return `${nome} ${base}${cnpj}`;
 }
 
+type Visao = "lista" | "grade";
+const CHAVE_VISAO = "precificar.visaoProdutos";
+
+function visaoSalva(): Visao {
+  try {
+    return localStorage.getItem(CHAVE_VISAO) === "grade" ? "grade" : "lista";
+  } catch {
+    return "lista";
+  }
+}
+
+function Busca({ valor, onChange, rotulo }: { valor: string; onChange: (valor: string) => void; rotulo: string }) {
+  return (
+    <label className="campo busca">
+      <span className="so-leitor">{rotulo}</span>
+      <input type="search" value={valor} onChange={(evento) => onChange(evento.target.value)} placeholder={rotulo} />
+    </label>
+  );
+}
+
+function Excluir({ confirmando, onPedir, onConfirmar }: { confirmando: boolean; onPedir: () => void; onConfirmar: () => void }) {
+  return confirmando ? (
+    <button type="button" className="texto perigo" onClick={onConfirmar}>
+      Confirmar exclusão
+    </button>
+  ) : (
+    <button type="button" className="texto" onClick={onPedir}>
+      Excluir
+    </button>
+  );
+}
+
 export function Galeria({
   produtos,
-  simulacoes,
   produtoAtualId,
   onFechar,
   onUsarProduto,
+  onUsarKit,
   onEditarProduto,
   onExcluirProduto,
-  onAbrirSimulacao,
-  onDuplicarSimulacao,
-  onExcluirSimulacao,
+  onNovoProduto,
 }: {
   produtos: Produto[];
-  simulacoes: SimulacaoSalva[];
   produtoAtualId: string | null;
   onFechar: () => void;
   onUsarProduto: (produto: Produto) => void;
+  onUsarKit: (produto: Produto, kit: KitProduto) => void;
   onEditarProduto: (produto: Produto) => void;
   onExcluirProduto: (id: string) => void;
-  onAbrirSimulacao: (simulacao: SimulacaoSalva) => void;
-  onDuplicarSimulacao: (simulacao: SimulacaoSalva) => void;
-  onExcluirSimulacao: (id: string) => void;
+  onNovoProduto: () => void;
 }) {
   const [busca, setBusca] = useState("");
   const [confirmar, setConfirmar] = useState<string | null>(null);
+  const [visao, setVisao] = useState<Visao>(visaoSalva);
   const termo = busca.trim().toLocaleLowerCase("pt-BR");
-  const nomes = Object.fromEntries(MARKETPLACES.map((item) => [item.id, item.nome]));
-  const produtosFiltrados = produtos.filter((item) => item.nome.toLocaleLowerCase("pt-BR").includes(termo));
-  const simulacoesFiltradas = simulacoes.filter((item) => item.nome.toLocaleLowerCase("pt-BR").includes(termo));
+  const filtrados = produtos
+    .filter((item) => item.nome.toLocaleLowerCase("pt-BR").includes(termo))
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+
+  function trocarVisao(proxima: Visao) {
+    setVisao(proxima);
+    try {
+      localStorage.setItem(CHAVE_VISAO, proxima);
+    } catch {
+      // Sem armazenamento: vale só nesta sessão.
+    }
+  }
 
   return (
-    <Modal titulo="Produtos salvos" onFechar={onFechar}>
-      <label className="campo">
-        <span className="rotulo">Buscar</span>
-        <input value={busca} onChange={(evento) => setBusca(evento.target.value)} placeholder="Nome" autoFocus />
-      </label>
-      {produtosFiltrados.length ? (
-        <div className="galeria">
-          {produtosFiltrados.map((produto) => (
-            <article key={produto.id} className={produto.id === produtoAtualId ? "galeria-card atual" : "galeria-card"}>
-              <div className="menu-bolha-topo">
-                <button type="button" className="galeria-abrir" onClick={() => onUsarProduto(produto)}>
-                  <strong>{produto.nome}</strong>
-                  <span className="galeria-preco">{formatBRL(produto.custoUnitario)}</span>
-                  <span className="galeria-imposto">{rotuloImposto(produto)}</span>
-                </button>
-                <div className="menu-registro-acoes">
-                  <button type="button" className="texto" onClick={() => onEditarProduto(produto)}>
-                    Editar
-                  </button>
-                  {confirmar === produto.id ? (
-                    <button type="button" className="texto perigo" onClick={() => onExcluirProduto(produto.id)}>
-                      Confirmar
-                    </button>
-                  ) : (
-                    <button type="button" className="texto" onClick={() => setConfirmar(produto.id)}>
-                      Excluir
-                    </button>
-                  )}
-                </div>
-              </div>
-            </article>
-          ))}
+    <Modal titulo={`Produtos salvos${produtos.length ? ` (${produtos.length})` : ""}`} onFechar={onFechar}>
+      <div className="galeria-barra">
+        <Busca valor={busca} onChange={setBusca} rotulo="Buscar produto" />
+        <div className="segmentos pequeno" role="group" aria-label="Exibição">
+          <button
+            type="button"
+            className={visao === "lista" ? "segmento ativo" : "segmento"}
+            aria-pressed={visao === "lista"}
+            onClick={() => trocarVisao("lista")}
+          >
+            Lista
+          </button>
+          <button
+            type="button"
+            className={visao === "grade" ? "segmento ativo" : "segmento"}
+            aria-pressed={visao === "grade"}
+            onClick={() => trocarVisao("grade")}
+          >
+            Grade
+          </button>
         </div>
+      </div>
+      {filtrados.length ? (
+        <ul className={visao === "lista" ? "registros" : "registros grade-cartoes"}>
+          {filtrados.map((produto) => (
+            <li key={produto.id} className={produto.id === produtoAtualId ? "registro atual" : "registro"}>
+              <button type="button" className="registro-abrir" onClick={() => onUsarProduto(produto)}>
+                <strong>{produto.nome}</strong>
+                <span className="registro-detalhe">{rotuloImposto(produto)}</span>
+              </button>
+              <span className="registro-valor">{formatBRL(produto.custoUnitario)}</span>
+              {produto.kits?.length ? (
+                <div className="registro-kits" aria-label="Kits">
+                  {produto.kits.map((kit) => {
+                    const custo = custoDoKit(produto, kit);
+                    return custo.ok ? (
+                      <button key={kit.id} type="button" className="kit-opcao" onClick={() => onUsarKit(produto, kit)}>
+                        Kit {kit.quantidade} · {formatBRL(custo.total)}
+                      </button>
+                    ) : null;
+                  })}
+                </div>
+              ) : null}
+              <div className="registro-acoes">
+                <button type="button" className="texto" onClick={() => onEditarProduto(produto)}>
+                  Editar
+                </button>
+                <Excluir
+                  confirmando={confirmar === produto.id}
+                  onPedir={() => setConfirmar(produto.id)}
+                  onConfirmar={() => onExcluirProduto(produto.id)}
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
       ) : (
-        <p className="apoio galeria-vazia">Nenhum produto salvo.</p>
+        <div className="vazio">
+          <p>{produtos.length ? "Nenhum produto com esse nome." : "Nenhum produto salvo ainda."}</p>
+          <button type="button" className="secundario" onClick={onNovoProduto}>
+            Montar custo de um produto
+          </button>
+        </div>
       )}
+    </Modal>
+  );
+}
 
-      {simulacoes.length ? (
-        <section className="galeria-simulacoes">
-          <h3>Simulações</h3>
-          {simulacoesFiltradas.length ? (
-            <ul className="lista">
-              {simulacoesFiltradas.map((simulacao) => (
-                <li key={simulacao.id} className="cartao">
-                  <div>
-                    <strong>{simulacao.nome}</strong>
-                    <p>
-                      {simulacao.calculadora === "ideal" ? "Preço ideal" : "Lucro da venda"} · {nomes[simulacao.marketplace]} ·{" "}
-                      {new Date(simulacao.criadaEm).toLocaleString("pt-BR")}
-                    </p>
-                    <p>
-                      Preço {formatBRL(simulacao.resumo.precoEfetivo)} · Lucro {formatBRL(simulacao.resumo.lucro)}
-                      {simulacao.resumo.margem != null ? ` · Margem ${formatPercent(simulacao.resumo.margem)}` : ""}
-                    </p>
-                  </div>
-                  <div className="linha-acoes">
-                    <button type="button" className="secundario" onClick={() => onAbrirSimulacao(simulacao)}>
-                      Abrir
-                    </button>
-                    <button type="button" className="secundario" onClick={() => onDuplicarSimulacao(simulacao)}>
-                      Duplicar
-                    </button>
-                    {confirmar === simulacao.id ? (
-                      <button type="button" className="texto perigo" onClick={() => onExcluirSimulacao(simulacao.id)}>
-                        Confirmar exclusão
-                      </button>
-                    ) : (
-                      <button type="button" className="texto" onClick={() => setConfirmar(simulacao.id)}>
-                        Excluir
-                      </button>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="apoio">Nenhuma simulação salva com esse nome.</p>
-          )}
-        </section>
-      ) : null}
+export function Simulacoes({
+  simulacoes,
+  abaInicial,
+  onFechar,
+  onAbrir,
+  onDuplicar,
+  onExcluir,
+}: {
+  simulacoes: SimulacaoSalva[];
+  abaInicial: "ideal" | "lucro";
+  onFechar: () => void;
+  onAbrir: (simulacao: SimulacaoSalva) => void;
+  onDuplicar: (simulacao: SimulacaoSalva) => void;
+  onExcluir: (id: string) => void;
+}) {
+  const [busca, setBusca] = useState("");
+  const [aba, setAba] = useState<"ideal" | "lucro">(abaInicial);
+  const [confirmar, setConfirmar] = useState<string | null>(null);
+  const termo = busca.trim().toLocaleLowerCase("pt-BR");
+  const nomes = Object.fromEntries(MARKETPLACES.map((item) => [item.id, item.nome]));
+  const daAba = (calculadora: "ideal" | "lucro") => simulacoes.filter((item) => item.calculadora === calculadora);
+  const filtradas = daAba(aba)
+    .filter((item) => item.nome.toLocaleLowerCase("pt-BR").includes(termo))
+    .sort((a, b) => b.criadaEm.localeCompare(a.criadaEm));
+
+  return (
+    <Modal titulo="Simulações salvas" onFechar={onFechar}>
+      <div className="segmentos" role="tablist" aria-label="Calculadora">
+        {(
+          [
+            ["ideal", "Preço"],
+            ["lucro", "Lucro"],
+          ] as const
+        ).map(([id, rotulo]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={aba === id}
+            className={aba === id ? "segmento ativo" : "segmento"}
+            onClick={() => setAba(id)}
+          >
+            {rotulo} <span className="contador">{daAba(id).length}</span>
+          </button>
+        ))}
+      </div>
+      <Busca valor={busca} onChange={setBusca} rotulo="Buscar simulação" />
+      {filtradas.length ? (
+        <ul className="registros">
+          {filtradas.map((simulacao) => (
+            <li key={simulacao.id} className="registro">
+              <button type="button" className="registro-abrir" onClick={() => onAbrir(simulacao)}>
+                <strong>{simulacao.nome}</strong>
+                <span className="registro-detalhe">
+                  {nomes[simulacao.marketplace]} · {new Date(simulacao.criadaEm).toLocaleDateString("pt-BR")}
+                  {simulacao.resumo.margem != null ? ` · margem ${formatPercent(simulacao.resumo.margem)}` : ""}
+                </span>
+              </button>
+              <span className="registro-valor">
+                {formatBRL(simulacao.resumo.precoAnuncio)}
+                <small className={simulacao.resumo.lucro < 0 ? "negativo" : undefined}>lucro {formatBRL(simulacao.resumo.lucro)}</small>
+              </span>
+              <div className="registro-acoes">
+                <button type="button" className="texto" onClick={() => onDuplicar(simulacao)}>
+                  Duplicar
+                </button>
+                <Excluir
+                  confirmando={confirmar === simulacao.id}
+                  onPedir={() => setConfirmar(simulacao.id)}
+                  onConfirmar={() => onExcluir(simulacao.id)}
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="vazio">
+          <p>
+            {daAba(aba).length
+              ? "Nenhuma simulação com esse nome."
+              : `Nenhuma simulação de ${aba === "ideal" ? "preço ideal" : "lucro"} salva. Calcule e use “Salvar simulação” no resultado.`}
+          </p>
+        </div>
+      )}
     </Modal>
   );
 }

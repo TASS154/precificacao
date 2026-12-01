@@ -115,6 +115,12 @@ describe("produtos", () => {
     await assertSucceeds(gravarProduto(produto({ materiais: [], modo: "revenda" })));
   });
 
+  it("aceita até 10 kits e recusa 11", async () => {
+    const kits = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `k${i}`, quantidade: i + 2, embalagem: 1, perda: 0 }));
+    await assertSucceeds(gravarProduto(produto({ kits: kits(10) })));
+    await assertFails(gravarProduto(produto({ kits: kits(10) }), (d) => ({ ...d, kits: kits(11) })));
+  });
+
   it("aceita o pior caso: 20 materiais + 20 outros + 10 impostos extras", async () => {
     await assertSucceeds(
       gravarProduto(

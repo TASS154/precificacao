@@ -69,8 +69,10 @@ export function CampoNumero({
         inputMode="decimal"
         value={texto}
         maxLength={LIMITES.valorCurto}
-        onFocus={() => {
+        onFocus={(evento) => {
           foco.current = true;
+          // "0,00" já selecionado: digitar substitui em vez de virar "0,0010".
+          evento.target.select();
         }}
         onBlur={() => {
           foco.current = false;

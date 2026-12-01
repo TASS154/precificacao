@@ -1,29 +1,29 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { LIMITES } from "../domain/limites";
 import { formatBRL } from "../domain/money";
 import type { ItemCusto, Produto } from "../domain/types";
-import { Abas, GuardarFixo, type Aba } from "./Abas";
 import { Campo, CampoNumero, Opcao } from "./Campo";
-import { previaDoRascunho, produtoDoRascunho, type RascunhoCusto } from "./rascunho";
+import {
+  kitVazio,
+  rascunhoVazio,
+  previaDoRascunho,
+  previaDosKits,
+  produtoDoRascunho,
+  type RascunhoCusto,
+  type RascunhoKit,
+} from "./rascunho";
+import { useEstreito } from "./useEstreito";
 
 export function Custo({
   rascunho,
   onChange,
   onSalvar,
   onUsar,
-  abaPedido,
-  onAba,
-  onEscolher,
-  onGuardar,
 }: {
   rascunho: RascunhoCusto;
   onChange: (rascunho: RascunhoCusto) => void;
   onSalvar: (produto: Produto) => void;
   onUsar: (produto: Produto) => void;
-  abaPedido: Aba;
-  onAba: (aba: Aba) => void;
-  onEscolher: () => void;
-  onGuardar?: () => void;
 }) {
   const [aviso, setAviso] = useState("");
   const [folhaAberta, setFolhaAberta] = useState(false);
@@ -31,7 +31,8 @@ export function Custo({
   const [calculado, setCalculado] = useState(false);
   const arrasto = useRef<{ y: number; altura: number } | null>(null);
   const previa = useMemo(() => previaDoRascunho(rascunho), [rascunho]);
-  const estreito = useMediaEstreito();
+  const kitsCalculados = useMemo(() => previaDosKits(rascunho).flatMap((kit) => (kit.ok ? [kit] : [])), [rascunho]);
+  const estreito = useEstreito();
 
   function montar(): Produto | null {
     const resultado = produtoDoRascunho(rascunho);
@@ -60,14 +61,25 @@ export function Custo({
         <div className="formulario">
           <section className="cabeca">
             <div className="cabeca-secao">
-              <h2>Custo do produto</h2>
-              <button type="button" className="secundario" onClick={onEscolher}>
-                Produtos salvos
-              </button>
+              <h2>{rascunho.id ? "Editar custo" : "Custo do produto"}</h2>
+              {rascunho.id || rascunho.nome ? (
+                <button
+                  type="button"
+                  className="texto"
+                  onClick={() => {
+                    setCalculado(false);
+                    setFolhaAberta(false);
+                    setAviso("");
+                    onChange(rascunhoVazio());
+                  }}
+                >
+                  Novo produto
+                </button>
+              ) : null}
             </div>
-            <div data-tour="modos">
-              <Abas aba={abaPedido} onChange={onAba} />
-            </div>
+            <p className="intro">Monte o custo de uma unidade e, se vender em kit, de cada kit.</p>
+          </section>
+          <section className="bloco">
             <Campo
               tour="nome-produto"
               label="Nome do produto"
@@ -131,6 +143,8 @@ export function Custo({
             </div>
           </section>
 
+          <Kits kits={rascunho.kits} previas={previaDosKits(rascunho)} onChange={(kits) => onChange({ ...rascunho, kits })} />
+
           {!estreito ? (
             <button type="button" className="primario" data-tour="calcular" onClick={calcularCusto}>
               Calcular custo
@@ -138,11 +152,13 @@ export function Custo({
           ) : null}
           {aviso && !folhaAberta ? <p className="nota">{aviso}</p> : null}
         </div>
-        {onGuardar ? <GuardarFixo onGuardar={onGuardar} /> : null}
       </div>
 
       {estreito ? (
-        <div className="bolhas-resultado" style={folhaAberta ? { bottom: `calc(${alturaFolha}dvh + 10px)` } : undefined}>
+        <div
+          className="bolhas-resultado"
+          style={folhaAberta ? { bottom: `calc(${alturaFolha}dvh + var(--barra-ocupada) + 10px)` } : undefined}
+        >
           {calculado && previa.ok ? (
             <button type="button" className="bolha-metrica principal" onClick={() => setFolhaAberta(true)}>
               <span>Custo unitário</span>
@@ -172,12 +188,12 @@ export function Custo({
               onPointerMove={(evento) => {
                 if (!arrasto.current) return;
                 const delta = arrasto.current.y - evento.clientY;
-                setAlturaFolha(Math.min(88, Math.max(18, arrasto.current.altura + (delta / window.innerHeight) * 100)));
+                setAlturaFolha(Math.min(80, Math.max(18, arrasto.current.altura + (delta / window.innerHeight) * 100)));
               }}
               onPointerUp={(evento) => {
                 if (!arrasto.current) return;
                 const delta = arrasto.current.y - evento.clientY;
-                const proxima = Math.min(88, Math.max(18, arrasto.current.altura + (delta / window.innerHeight) * 100));
+                const proxima = Math.min(80, Math.max(18, arrasto.current.altura + (delta / window.innerHeight) * 100));
                 arrasto.current = null;
                 if (proxima < 26) setFolhaAberta(false);
                 else setAlturaFolha(proxima);
@@ -194,6 +210,21 @@ export function Custo({
                 <p className="apoio">
                   Com perda {formatBRL(previa.ajustado)}. Embalagem {formatBRL(previa.embalagem)}.
                 </p>
+                {kitsCalculados.length ? (
+                  <ul className="deducoes">
+                    {kitsCalculados.map((kit) => (
+                      <li key={kit.quantidade}>
+                        <span>
+                          Kit com {kit.quantidade}
+                          <small>
+                            {kit.quantidade} × {formatBRL(kit.unitario)} + embalagem {formatBRL(kit.embalagem)}
+                          </small>
+                        </span>
+                        <strong>{formatBRL(kit.total)}</strong>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
               </>
             ) : (
               <p className="nota">{previa.motivo}</p>
@@ -234,20 +265,6 @@ export function Custo({
       ) : null}
     </div>
   );
-}
-
-function useMediaEstreito() {
-  const [estreito, setEstreito] = useState(() => (typeof window !== "undefined" ? window.matchMedia("(max-width: 979px)").matches : true));
-  useEffect(() => {
-    const media = window.matchMedia("(max-width: 979px)");
-    function atualizar() {
-      setEstreito(media.matches);
-    }
-    atualizar();
-    media.addEventListener("change", atualizar);
-    return () => media.removeEventListener("change", atualizar);
-  }, []);
-  return estreito;
 }
 
 function Linhas({
@@ -304,6 +321,78 @@ function Linhas({
         Adicionar linha
       </button>
       {cheio ? <p className="limite-aviso">Limite de {maximo} linhas.</p> : null}
+    </section>
+  );
+}
+
+function Kits({
+  kits,
+  previas,
+  onChange,
+}: {
+  kits: RascunhoKit[];
+  previas: ReturnType<typeof previaDosKits>;
+  onChange: (kits: RascunhoKit[]) => void;
+}) {
+  const cheio = kits.length >= LIMITES.kits;
+  const usadas = new Set(kits.map((kit) => kit.quantidade.trim()));
+  function mudar(id: string, parcial: Partial<RascunhoKit>) {
+    onChange(kits.map((kit) => (kit.id === id ? { ...kit, ...parcial } : kit)));
+  }
+  return (
+    <section className="bloco" data-tour="kits">
+      <div className="cabeca-secao">
+        <h3>Kits</h3>
+        <small>Opcional</small>
+      </div>
+      <p className="apoio">
+        Cada kit usa o custo da unidade sem a embalagem unitária: entra a embalagem do kit inteiro. A perda do kit costuma ser 0.
+      </p>
+      {kits.map((kit, indice) => {
+        const previa = previas[indice];
+        return (
+          <div className="kit-linha" key={kit.id}>
+            <div className="trio">
+              <Campo
+                label="Unidades no kit"
+                value={kit.quantidade}
+                inputMode="numeric"
+                maxLength={4}
+                onChange={(quantidade) => mudar(kit.id, { quantidade: quantidade.replace(/\D/g, "") })}
+              />
+              <Campo label="Embalagem do kit" value={kit.embalagem} onChange={(embalagem) => mudar(kit.id, { embalagem })} />
+              <Campo label="Perda (%)" value={kit.perda} onChange={(perda) => mudar(kit.id, { perda })} />
+            </div>
+            <div className="kit-rodape">
+              <span className={previa?.ok ? "kit-total" : "kit-total vazio"}>
+                {previa?.ok ? `Custo do kit ${formatBRL(previa.total)}` : kit.quantidade.trim() ? previa?.motivo : "Informe as unidades"}
+              </span>
+              <button type="button" className="texto" onClick={() => onChange(kits.filter((atual) => atual.id !== kit.id))}>
+                Remover
+              </button>
+            </div>
+          </div>
+        );
+      })}
+      <div className="chips">
+        {["3", "5", "10"]
+          .filter((quantidade) => !usadas.has(quantidade))
+          .map((quantidade) => (
+            <button
+              key={quantidade}
+              type="button"
+              className="chip"
+              disabled={cheio}
+              onClick={() => onChange([...kits, kitVazio(quantidade)])}
+            >
+              + Kit {quantidade}
+            </button>
+          ))}
+        <button type="button" className="chip" disabled={cheio} onClick={() => onChange([...kits, kitVazio()])}>
+          + Outro
+        </button>
+      </div>
+      {cheio ? <p className="limite-aviso">Limite de {LIMITES.kits} kits.</p> : null}
     </section>
   );
 }

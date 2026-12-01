@@ -79,6 +79,19 @@ export function problemaDoProduto(dados: Dados): string | null {
     });
     if (extras) return extras;
   }
+  if ("kits" in dados) {
+    const kits = problemaLista(dados.kits, LIMITES.kits, "kits", (item) => {
+      const kit = item as Dados;
+      if (!kit || !ehTexto(kit.id, LIMITES.id, true)) return "kit sem identificador";
+      const quantidade = kit.quantidade as number;
+      if (!Number.isInteger(quantidade) || quantidade < 2 || quantidade > LIMITES.kitQuantidade)
+        return `kit precisa ter de 2 a ${LIMITES.kitQuantidade} unidades`;
+      if (!ehNaoNegativo(kit.embalagem)) return "embalagem do kit inválida";
+      if (!ehPercentual(kit.perda)) return "perda do kit precisa ficar entre 0 e 99,99%";
+      return null;
+    });
+    if (kits) return kits;
+  }
   return null;
 }
 
