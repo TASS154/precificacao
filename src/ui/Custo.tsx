@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { LIMITES } from "../domain/limites";
 import { formatBRL } from "../domain/money";
 import type { ItemCusto, Produto } from "../domain/types";
@@ -12,6 +12,7 @@ import {
   type RascunhoCusto,
   type RascunhoKit,
 } from "./rascunho";
+import { FolhaResultado } from "./FolhaResultado";
 import { useEstreito } from "./useEstreito";
 
 export function Custo({
@@ -27,9 +28,7 @@ export function Custo({
 }) {
   const [aviso, setAviso] = useState("");
   const [folhaAberta, setFolhaAberta] = useState(false);
-  const [alturaFolha, setAlturaFolha] = useState(42);
   const [calculado, setCalculado] = useState(false);
-  const arrasto = useRef<{ y: number; altura: number } | null>(null);
   const previa = useMemo(() => previaDoRascunho(rascunho), [rascunho]);
   const kitsCalculados = useMemo(() => previaDosKits(rascunho).flatMap((kit) => (kit.ok ? [kit] : [])), [rascunho]);
   const estreito = useEstreito();
@@ -52,7 +51,6 @@ export function Custo({
     setAviso("");
     setCalculado(true);
     setFolhaAberta(true);
-    setAlturaFolha(42);
   }
 
   return (
@@ -154,115 +152,76 @@ export function Custo({
         </div>
       </div>
 
-      {estreito ? (
-        <div
-          className="bolhas-resultado"
-          style={folhaAberta ? { bottom: `calc(${alturaFolha}dvh + var(--barra-ocupada) + 10px)` } : undefined}
-        >
-          {calculado && previa.ok ? (
-            <button type="button" className="bolha-metrica principal" onClick={() => setFolhaAberta(true)}>
-              <span>Custo unitário</span>
-              <strong>{formatBRL(previa.unitario)}</strong>
-            </button>
-          ) : null}
-          <button type="button" className="bolha-metrica acao" data-tour="calcular" onClick={calcularCusto}>
-            <span>Calcular</span>
-            <strong>Custo</strong>
-          </button>
-        </div>
-      ) : null}
-
-      {!estreito || folhaAberta ? (
-        <div
-          className={["resultado-coluna", estreito ? "folha aberta" : ""].filter(Boolean).join(" ")}
-          style={estreito ? { height: `${alturaFolha}dvh` } : undefined}
-          data-tour="custo-resultado"
-        >
-          {estreito ? (
-            <div
-              className="folha-pega"
-              onPointerDown={(evento) => {
-                arrasto.current = { y: evento.clientY, altura: alturaFolha };
-                (evento.target as HTMLElement).setPointerCapture(evento.pointerId);
-              }}
-              onPointerMove={(evento) => {
-                if (!arrasto.current) return;
-                const delta = arrasto.current.y - evento.clientY;
-                setAlturaFolha(Math.min(80, Math.max(18, arrasto.current.altura + (delta / window.innerHeight) * 100)));
-              }}
-              onPointerUp={(evento) => {
-                if (!arrasto.current) return;
-                const delta = arrasto.current.y - evento.clientY;
-                const proxima = Math.min(80, Math.max(18, arrasto.current.altura + (delta / window.innerHeight) * 100));
-                arrasto.current = null;
-                if (proxima < 26) setFolhaAberta(false);
-                else setAlturaFolha(proxima);
+      <FolhaResultado
+        estreito={estreito}
+        aberta={folhaAberta}
+        onAberta={setFolhaAberta}
+        alturaPadrao={42}
+        principal={calculado && previa.ok ? { rotulo: "Custo unitário", valor: formatBRL(previa.unitario) } : null}
+        acao="Custo"
+        onCalcular={calcularCusto}
+        tour="custo-resultado"
+      >
+        <section className="resultado">
+          <p className="kicker">Custo unitário</p>
+          {previa.ok ? (
+            <>
+              <p className="numero">{formatBRL(previa.unitario)}</p>
+              <p className="apoio">
+                Com perda {formatBRL(previa.ajustado)}. Embalagem {formatBRL(previa.embalagem)}.
+              </p>
+              {kitsCalculados.length ? (
+                <ul className="deducoes">
+                  {kitsCalculados.map((kit) => (
+                    <li key={kit.quantidade}>
+                      <span>
+                        Kit com {kit.quantidade}
+                        <small>
+                          {kit.quantidade} × {formatBRL(kit.unitario)} + embalagem {formatBRL(kit.embalagem)}
+                        </small>
+                      </span>
+                      <strong>{formatBRL(kit.total)}</strong>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </>
+          ) : (
+            <p className="nota">{previa.motivo}</p>
+          )}
+          {aviso ? <p className="nota">{aviso}</p> : null}
+          <div className="linha-acoes">
+            <button
+              type="button"
+              className="primario"
+              onClick={() => {
+                const produto = montar();
+                if (produto) {
+                  onChange({ ...rascunho, id: produto.id });
+                  onSalvar(produto);
+                  setAviso("Produto salvo.");
+                }
               }}
             >
-              <span />
-            </div>
-          ) : null}
-          <section className="resultado">
-            <p className="kicker">Custo unitário</p>
-            {previa.ok ? (
-              <>
-                <p className="numero">{formatBRL(previa.unitario)}</p>
-                <p className="apoio">
-                  Com perda {formatBRL(previa.ajustado)}. Embalagem {formatBRL(previa.embalagem)}.
-                </p>
-                {kitsCalculados.length ? (
-                  <ul className="deducoes">
-                    {kitsCalculados.map((kit) => (
-                      <li key={kit.quantidade}>
-                        <span>
-                          Kit com {kit.quantidade}
-                          <small>
-                            {kit.quantidade} × {formatBRL(kit.unitario)} + embalagem {formatBRL(kit.embalagem)}
-                          </small>
-                        </span>
-                        <strong>{formatBRL(kit.total)}</strong>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </>
-            ) : (
-              <p className="nota">{previa.motivo}</p>
-            )}
-            {aviso ? <p className="nota">{aviso}</p> : null}
-            <div className="linha-acoes">
-              <button
-                type="button"
-                className="primario"
-                onClick={() => {
-                  const produto = montar();
-                  if (produto) {
-                    onChange({ ...rascunho, id: produto.id });
-                    onSalvar(produto);
-                    setAviso("Produto salvo.");
-                  }
-                }}
-              >
-                Salvar produto
-              </button>
-              <button
-                type="button"
-                className="secundario"
-                onClick={() => {
-                  const produto = montar();
-                  if (produto) {
-                    onChange({ ...rascunho, id: produto.id });
-                    onSalvar(produto);
-                    onUsar(produto);
-                  }
-                }}
-              >
-                Usar nas calculadoras
-              </button>
-            </div>
-          </section>
-        </div>
-      ) : null}
+              Salvar produto
+            </button>
+            <button
+              type="button"
+              className="secundario"
+              onClick={() => {
+                const produto = montar();
+                if (produto) {
+                  onChange({ ...rascunho, id: produto.id });
+                  onSalvar(produto);
+                  onUsar(produto);
+                }
+              }}
+            >
+              Usar nas calculadoras
+            </button>
+          </div>
+        </section>
+      </FolhaResultado>
     </div>
   );
 }

@@ -1,3 +1,5 @@
+import { Segmentos } from "./Segmentos";
+
 export type Aba = "ideal" | "lucro" | "custo";
 
 const ITENS: { id: Aba; nome: string }[] = [
@@ -7,22 +9,7 @@ const ITENS: { id: Aba; nome: string }[] = [
 ];
 
 export function Abas({ aba, onChange }: { aba: Aba; onChange: (aba: Aba) => void }) {
-  return (
-    <div className="segmentos" role="tablist" aria-label="Calculadoras" data-tour="modos">
-      {ITENS.map((item) => (
-        <button
-          key={item.id}
-          type="button"
-          role="tab"
-          className={aba === item.id ? "segmento ativo" : "segmento"}
-          aria-selected={aba === item.id}
-          onClick={() => onChange(item.id)}
-        >
-          {item.nome}
-        </button>
-      ))}
-    </div>
-  );
+  return <Segmentos rotulo="Calculadoras" abas tour="modos" valor={aba} opcoes={ITENS} onChange={onChange} />;
 }
 
 type Sincronia = "salvo" | "salvando" | "offline" | null;
@@ -61,8 +48,8 @@ export function Topo({
   onTentarDeNovo: () => void;
   onProdutos: () => void;
   onSimulacoes: () => void;
-  onGuardar?: () => void;
-  onMenu?: () => void;
+  onGuardar: () => void;
+  onMenu: () => void;
   totalSimulacoes: number;
 }) {
   return (
@@ -82,20 +69,16 @@ export function Topo({
               <Icone nome="simulacoes" />
               Simulações{totalSimulacoes ? <span className="contador">{totalSimulacoes}</span> : null}
             </button>
-            {onGuardar ? (
-              <button type="button" className="acao-topo destaque" onClick={onGuardar} data-tour="guardar">
-                <Icone nome="guardar" />
-                Guardar produto
-              </button>
-            ) : null}
+            <button type="button" className="acao-topo destaque" onClick={onGuardar} data-tour="guardar">
+              <Icone nome="guardar" />
+              Guardar produto
+            </button>
           </div>
         ) : null}
-        {onMenu ? (
-          <button type="button" className="acao-topo menu" onClick={onMenu} aria-label="Menu e ajuda">
-            <Icone nome="menu" />
-            {estreito ? null : "Menu"}
-          </button>
-        ) : null}
+        <button type="button" className="acao-topo menu" onClick={onMenu} aria-label="Menu e ajuda">
+          <Icone nome="menu" />
+          {estreito ? null : <span aria-hidden="true">Menu</span>}
+        </button>
       </div>
       <Abas aba={aba} onChange={onAba} />
     </header>
@@ -125,7 +108,7 @@ export function BarraInferior({
 }: {
   onProdutos: () => void;
   onSimulacoes: () => void;
-  onGuardar?: () => void;
+  onGuardar: () => void;
   totalSimulacoes: number;
 }) {
   return (
@@ -139,7 +122,7 @@ export function BarraInferior({
         <span>Simulações</span>
         {totalSimulacoes ? <span className="contador">{totalSimulacoes}</span> : null}
       </button>
-      <button type="button" onClick={onGuardar} disabled={!onGuardar} data-tour="guardar">
+      <button type="button" onClick={onGuardar} data-tour="guardar">
         <Icone nome="guardar" />
         <span>Guardar</span>
       </button>

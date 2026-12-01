@@ -296,44 +296,18 @@ main {
 }
 .intro,
 .apoio,
-.nota,
-.toast {
+.nota {
   color: var(--muted);
   line-height: 1.45;
 }
 .intro {
   margin-top: 6px;
 }
-.nota,
-.toast {
+.nota {
   background: var(--warn-bg);
   color: var(--warn);
   border-radius: 12px;
   padding: 10px 12px;
-}
-.toast {
-  position: fixed;
-  z-index: 28;
-  top: 16px;
-  left: 50%;
-  width: min(420px, calc(100% - 32px));
-  margin: 0;
-  box-shadow: 0 10px 28px rgba(63, 41, 28, 0.12);
-  animation: toast-entra 220ms ease;
-}
-.toast.saindo {
-  animation: toast-sai 320ms ease forwards;
-}
-.toast-desfazer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.toast-desfazer button {
-  flex: none;
-  min-height: 44px;
-  font-weight: 600;
 }
 .aviso-nuvem {
   position: fixed;
@@ -412,83 +386,11 @@ main {
   min-height: 32px;
   padding: 0 4px;
 }
-@keyframes toast-entra {
-  from {
-    opacity: 0;
-    transform: translate(-50%, -8px);
-  }
-  to {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
-}
-@keyframes toast-sai {
-  from {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
-  to {
-    opacity: 0;
-    transform: translate(-50%, -8px);
-  }
-}
 .modo-palco {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
-}
-.modo-palco.entra.avanca {
-  animation: modo-entra-dir 240ms ease;
-}
-.modo-palco.entra.volta {
-  animation: modo-entra-esq 240ms ease;
-}
-.modo-palco.sai.avanca {
-  animation: modo-sai-dir 180ms ease forwards;
-}
-.modo-palco.sai.volta {
-  animation: modo-sai-esq 180ms ease forwards;
-}
-@keyframes modo-entra-dir {
-  from {
-    opacity: 0;
-    transform: translateX(28px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes modo-sai-dir {
-  from {
-    opacity: 1;
-    transform: none;
-  }
-  to {
-    opacity: 0;
-    transform: translateX(-28px);
-  }
-}
-@keyframes modo-entra-esq {
-  from {
-    opacity: 0;
-    transform: translateX(-28px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes modo-sai-esq {
-  from {
-    opacity: 1;
-    transform: none;
-  }
-  to {
-    opacity: 0;
-    transform: translateX(28px);
-  }
 }
 .tour {
   position: fixed;
@@ -550,31 +452,6 @@ main {
 .tour-cartao .primario,
 .tour-cartao .secundario {
   width: 100%;
-}
-.painel-troca {
-  animation: modo-entra-dir 220ms ease;
-}
-@media (prefers-reduced-motion: reduce) {
-  .modo-palco.entra,
-  .modo-palco.sai,
-  .toast,
-  .toast.saindo,
-  .tour-anel,
-  .painel-troca {
-    animation: none;
-  }
-  .tour-furo,
-  .tour-anel {
-    transition: none;
-  }
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
 }
 .kicker {
   color: var(--wood);
@@ -1292,44 +1169,6 @@ small {
   font-size: 0.875rem;
   font-weight: 600;
 }
-.segmentos {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 4px;
-  padding: 4px;
-  border-radius: 14px;
-  background: #efe6db;
-}
-.segmento {
-  min-height: 44px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--muted);
-  font-weight: 500;
-  white-space: nowrap;
-}
-.segmento.ativo {
-  background: white;
-  color: var(--wood-deep);
-  font-weight: 600;
-  box-shadow: 0 1px 3px rgba(63, 41, 28, 0.14);
-}
-.segmento .contador {
-  margin-left: 4px;
-}
-.segmento.ativo .contador {
-  background: var(--wood);
-  color: var(--cream);
-}
-.segmentos.pequeno {
-  flex: none;
-}
-.segmentos.pequeno .segmento {
-  padding: 0 14px;
-}
 .barra-inferior {
   position: fixed;
   z-index: 19;
@@ -1611,4 +1450,453 @@ small {
   border-radius: 16px;
   color: var(--muted);
   line-height: 1.45;
+}
+
+/* =====================================================================
+   Movimento
+   Curvas: entrada desacelera (easeOutExpo/Quint), saída acelera e é mais
+   curta. Nada aparece ou some de uma vez: janelas, avisos, folha, abas,
+   listas e seções recolhíveis têm entrada e saída.
+   ===================================================================== */
+:root {
+  --ease-entrada: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-suave: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-padrao: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-saida: cubic-bezier(0.5, 0, 0.75, 0);
+  --dur-rapida: 140ms;
+  --dur-media: 260ms;
+  --dur-lenta: 420ms;
+  --dur-saida: 200ms;
+  interpolate-size: allow-keywords;
+}
+
+/* ---- Toques e passagem do mouse ---- */
+.chip,
+.opcao,
+.secundario,
+.primario,
+.acao-topo,
+.segmento,
+.kit-opcao,
+.menu-item,
+.bolha-metrica,
+.barra-inferior button,
+.registro-abrir,
+.texto {
+  transition:
+    background-color var(--dur-rapida) var(--ease-suave),
+    border-color var(--dur-rapida) var(--ease-suave),
+    color var(--dur-rapida) var(--ease-suave),
+    box-shadow var(--dur-media) var(--ease-suave),
+    transform var(--dur-rapida) var(--ease-suave),
+    opacity var(--dur-rapida) var(--ease-suave);
+}
+:is(.chip, .opcao, .secundario, .primario, .acao-topo, .kit-opcao, .menu-item, .bolha-metrica):active:not(:disabled) {
+  transform: scale(0.97);
+}
+.barra-inferior button:active svg {
+  transform: scale(0.88);
+}
+.barra-inferior svg {
+  transition: transform var(--dur-rapida) var(--ease-suave);
+}
+@media (hover: hover) {
+  .chip:hover:not(.ativo):not(:disabled),
+  .opcao:hover:not(.ativa),
+  .secundario:hover:not(:disabled),
+  .kit-opcao:hover {
+    border-color: var(--wood-mid);
+    background-color: #fbf6f0;
+  }
+  .primario:hover:not(:disabled),
+  .acao-topo.destaque:hover {
+    box-shadow: 0 6px 18px rgba(63, 41, 28, 0.22);
+  }
+  .menu-item:hover {
+    border-color: var(--wood-mid);
+    box-shadow: var(--sombra-leve);
+  }
+  .registro:hover {
+    background-color: #fbf6f0;
+  }
+}
+input,
+select {
+  transition:
+    border-color var(--dur-rapida) var(--ease-suave),
+    box-shadow var(--dur-media) var(--ease-suave);
+}
+input:focus,
+select:focus {
+  border-color: var(--wood-mid);
+  box-shadow: 0 0 0 4px rgba(138, 90, 58, 0.12);
+}
+
+/* ---- Controle segmentado com indicador deslizante ---- */
+.segmentos {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: #efe6db;
+}
+.segmento-indicador {
+  position: absolute;
+  z-index: -1;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px - (var(--n, 3) - 1) * 4px) / var(--n, 3));
+  border-radius: 10px;
+  background: white;
+  box-shadow: 0 1px 3px rgba(63, 41, 28, 0.14);
+  transform: translateX(calc(var(--i, 0) * (100% + 4px)));
+  transition: transform var(--dur-media) var(--ease-suave);
+}
+.segmento {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.segmento.ativo {
+  color: var(--wood-deep);
+  font-weight: 600;
+}
+.segmento .contador {
+  margin-left: 6px;
+  transition:
+    background-color var(--dur-media) var(--ease-suave),
+    color var(--dur-media) var(--ease-suave);
+}
+.segmento.ativo .contador {
+  background: var(--wood);
+  color: var(--cream);
+}
+.segmentos.pequeno {
+  flex: none;
+  width: 180px;
+}
+
+/* ---- Troca de calculadora ---- */
+.modo-palco.inicio {
+  animation: surgir var(--dur-lenta) var(--ease-entrada) both;
+}
+.modo-palco.entra.avanca {
+  animation: deslizar-de-direita var(--dur-lenta) var(--ease-entrada) both;
+}
+.modo-palco.entra.volta {
+  animation: deslizar-de-esquerda var(--dur-lenta) var(--ease-entrada) both;
+}
+.modo-palco.sai.avanca {
+  animation: sair-para-esquerda 160ms var(--ease-saida) both;
+}
+.modo-palco.sai.volta {
+  animation: sair-para-direita 160ms var(--ease-saida) both;
+}
+@keyframes deslizar-de-direita {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+@keyframes deslizar-de-esquerda {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+@keyframes sair-para-esquerda {
+  to {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}
+@keyframes sair-para-direita {
+  to {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+.painel-troca {
+  animation: surgir var(--dur-media) var(--ease-entrada) both;
+}
+
+/* ---- Janelas (modais) ---- */
+.cortina {
+  animation: escurecer var(--dur-media) var(--ease-suave) both;
+}
+.cortina.saindo {
+  animation: clarear var(--dur-saida) var(--ease-saida) both;
+  pointer-events: none;
+}
+.painel-modal {
+  animation: subir-painel var(--dur-lenta) var(--ease-entrada) both;
+}
+.cortina.saindo .painel-modal {
+  animation: descer-painel var(--dur-saida) var(--ease-saida) both;
+}
+@media (min-width: 760px) {
+  .painel-modal {
+    animation-name: aparecer-painel;
+  }
+  .cortina.saindo .painel-modal {
+    animation-name: sumir-painel;
+  }
+}
+@keyframes escurecer {
+  from {
+    background-color: rgba(20, 14, 10, 0);
+    backdrop-filter: blur(0);
+    -webkit-backdrop-filter: blur(0);
+  }
+}
+@keyframes clarear {
+  to {
+    background-color: rgba(20, 14, 10, 0);
+    backdrop-filter: blur(0);
+    -webkit-backdrop-filter: blur(0);
+  }
+}
+@keyframes subir-painel {
+  from {
+    opacity: 0;
+    transform: translateY(48px);
+  }
+}
+@keyframes descer-painel {
+  to {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+}
+@keyframes aparecer-painel {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+}
+@keyframes sumir-painel {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+/* ---- Avisos ---- */
+.toast {
+  position: fixed;
+  z-index: 35;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  left: 50%;
+  width: min(420px, calc(100% - 32px));
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: var(--wood-deep);
+  color: var(--cream);
+  line-height: 1.4;
+  box-shadow: 0 14px 34px rgba(36, 28, 23, 0.28);
+  transform: translateX(-50%);
+  animation: aviso-entra var(--dur-lenta) var(--ease-entrada) both;
+}
+.toast.saindo {
+  animation: aviso-sai var(--dur-saida) var(--ease-saida) both;
+}
+.toast .texto {
+  flex: none;
+  color: #f3d9bf;
+  font-weight: 600;
+}
+@keyframes aviso-entra {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -16px) scale(0.97);
+  }
+}
+@keyframes aviso-sai {
+  to {
+    opacity: 0;
+    transform: translate(-50%, -12px) scale(0.98);
+  }
+}
+.aviso-nuvem {
+  /* Só opacidade: o elemento já usa transform para centralizar. */
+  animation: aparecer var(--dur-lenta) var(--ease-entrada) both;
+}
+@keyframes aparecer {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---- Folha de resultado (celular) e bolhas ---- */
+.resultado-coluna.folha {
+  animation: folha-sobe var(--dur-lenta) var(--ease-entrada) both;
+  transition: height var(--dur-media) var(--ease-suave);
+}
+.resultado-coluna.folha.saindo {
+  animation: folha-desce var(--dur-saida) var(--ease-saida) both;
+}
+.sem-transicao,
+.resultado-coluna.folha.sem-transicao {
+  transition: none;
+}
+@keyframes folha-sobe {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes folha-desce {
+  to {
+    transform: translateY(100%);
+  }
+}
+.bolhas-resultado {
+  bottom: calc(var(--barra-ocupada) + 12px + var(--elevacao, 0px));
+  transition: bottom var(--dur-lenta) var(--ease-entrada);
+}
+.bolhas-resultado.sem-transicao {
+  transition: none;
+}
+.bolha-metrica.principal {
+  animation: bolha-entra var(--dur-media) var(--ease-entrada) both;
+}
+@keyframes bolha-entra {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+}
+.folha-pega span {
+  transition:
+    width var(--dur-media) var(--ease-suave),
+    background-color var(--dur-media) var(--ease-suave);
+}
+.folha-pega:hover span,
+.folha-pega:active span {
+  width: 60px;
+  background: var(--wood-mid);
+}
+
+/* ---- Conteúdo que entra ---- */
+.resultado,
+.nota,
+.limite-aviso,
+.kit-linha,
+.despesa,
+.linha-item,
+.vazio {
+  animation: surgir var(--dur-media) var(--ease-entrada) both;
+}
+.registro {
+  animation: surgir var(--dur-media) var(--ease-entrada) both;
+  animation-delay: calc(var(--i, 0) * 22ms);
+}
+.numero {
+  animation: surgir var(--dur-lenta) var(--ease-entrada) both;
+}
+@keyframes surgir {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* ---- Seções recolhíveis: abrem e fecham com altura animada ---- */
+details::details-content {
+  block-size: 0;
+  overflow: clip;
+  transition:
+    block-size var(--dur-media) var(--ease-suave),
+    content-visibility var(--dur-media) allow-discrete;
+}
+details[open]::details-content {
+  block-size: auto;
+}
+.avancados summary::after {
+  transition: transform var(--dur-media) var(--ease-suave);
+}
+
+/* ---- Tour ---- */
+.tour-cartao {
+  animation: aparecer var(--dur-lenta) var(--ease-entrada) both;
+}
+.tour-velo {
+  transition: background-color var(--dur-lenta) var(--ease-suave);
+}
+
+/* ---- Indicador de salvamento ---- */
+.sincronia-ponto {
+  transition: background-color var(--dur-media) var(--ease-suave);
+}
+
+/* ---- Cabeçalho do simulador: produto em uso ---- */
+.produto-atual {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  animation: surgir var(--dur-media) var(--ease-entrada) both;
+}
+.produto-atual span {
+  display: grid;
+  min-width: 0;
+}
+.produto-atual small {
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.produto-atual strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.texto.embutido {
+  min-height: 0;
+  padding: 0;
+  font: inherit;
+  border: 0;
+  background: none;
+}
+.modal-topo h2 {
+  flex: 1;
+  min-width: 0;
+}
+.texto.voltar {
+  min-width: 44px;
+  font-size: 1.6rem;
+  line-height: 1;
+  text-decoration: none;
+}
+
+/* Quem pede menos movimento vê só as mudanças, sem deslocamento. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

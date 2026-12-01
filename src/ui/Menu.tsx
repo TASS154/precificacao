@@ -1,19 +1,20 @@
 import { useEffect, useState } from "react";
-import { formatBRL, formatPercent, parseNumero } from "../domain/money";
+import { formatPercent, parseNumero } from "../domain/money";
 import { TIPOS_IMPOSTO, mascaraCnpj, textoAliquota } from "../domain/imposto";
-import type { ModoCusto, PresetImposto, Produto, TipoImpostoSalvo } from "../domain/types";
+import type { ModoCusto, PresetImposto, TipoImpostoSalvo } from "../domain/types";
 import type { Aba } from "./Abas";
 import { Campo } from "./Campo";
 import { Tutorial } from "./Tutorial";
-import { useDialogo } from "./useDialogo";
+import { Modal } from "./Modal";
 
-type Vista = "inicio" | "tour" | "docs" | "produtos" | "impostos";
+type Vista = "inicio" | "tour" | "docs" | "impostos";
 
 export function Menu({
   aberto,
-  produtos,
+  saindo = false,
   presets,
   tiposSalvos,
+  totalProdutos,
   modo,
   custoModo,
   guardarParte,
@@ -23,9 +24,6 @@ export function Menu({
   onDestacar,
   onFechar,
   onAbrirProdutos,
-  onUsarProduto,
-  onEditarProduto,
-  onExcluirProduto,
   onUsarPreset,
   onEditarPreset,
   onExcluirPreset,
@@ -33,9 +31,10 @@ export function Menu({
   onExcluirTipo,
 }: {
   aberto: boolean;
-  produtos: Produto[];
+  saindo?: boolean;
   presets: PresetImposto[];
   tiposSalvos: TipoImpostoSalvo[];
+  totalProdutos: number;
   modo: Aba;
   custoModo: ModoCusto;
   guardarParte: "item" | "item-imposto" | "empresa" | null;
@@ -45,9 +44,6 @@ export function Menu({
   onDestacar: (alvo: string | null) => void;
   onFechar: () => void;
   onAbrirProdutos: () => void;
-  onUsarProduto: (produto: Produto) => void;
-  onEditarProduto: (produto: Produto) => void;
-  onExcluirProduto: (id: string) => void;
   onUsarPreset: (preset: PresetImposto) => void;
   onEditarPreset: (preset: PresetImposto) => void;
   onExcluirPreset: (id: string) => void;
@@ -55,8 +51,6 @@ export function Menu({
   onExcluirTipo: (nome: string) => void;
 }) {
   const [vista, setVista] = useState<Vista>("inicio");
-  // O tour substitui o painel do menu: o diálogo do menu só vale fora dele.
-  const dialogo = useDialogo<HTMLDivElement>(onFechar, aberto && vista !== "tour");
   const [confirmar, setConfirmar] = useState<string | null>(null);
   const [editandoTipo, setEditandoTipo] = useState<string | null>(null);
   const [aliquotaTipo, setAliquotaTipo] = useState("");
@@ -87,32 +81,30 @@ export function Menu({
   }
 
   return (
-    <div className="cortina" onClick={onFechar}>
-      <div
-        ref={dialogo}
-        tabIndex={-1}
-        className="painel-modal menu-painel"
-        onClick={(evento) => evento.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="menu-titulo"
-      >
-        <div className="modal-topo">
-          <h2 id="menu-titulo">{tituloVista(vista)}</h2>
-          <button type="button" className="texto" onClick={onFechar}>
-            Fechar
+    <Modal
+      titulo={tituloVista(vista)}
+      tituloId="menu-titulo"
+      largura="estreita"
+      saindo={saindo}
+      onFechar={onFechar}
+      cabecalho={
+        vista !== "inicio" ? (
+          <button type="button" className="texto voltar" onClick={() => setVista("inicio")} aria-label="Voltar ao menu">
+            ‹
           </button>
-        </div>
-
+        ) : null
+      }
+    >
+      <div className="painel-troca" key={vista}>
         {vista === "inicio" ? (
           <div className="menu-lista">
             <button type="button" className="menu-item" onClick={() => setVista("tour")}>
               <strong>Tour guiado</strong>
               <span>Percorre os campos da calculadora com destaque.</span>
             </button>
-            <button type="button" className="menu-item" onClick={() => setVista("produtos")}>
-              <strong>Itens salvos</strong>
-              <span>{produtos.length ? `${produtos.length} produto(s)` : "Nenhum produto guardado ainda"}</span>
+            <button type="button" className="menu-item" onClick={onAbrirProdutos}>
+              <strong>Produtos salvos</strong>
+              <span>{totalProdutos ? `${totalProdutos} produto(s)` : "Nenhum produto guardado ainda"}</span>
             </button>
             <button type="button" className="menu-item" onClick={() => setVista("impostos")}>
               <strong>Impostos salvos</strong>
@@ -129,83 +121,8 @@ export function Menu({
           </div>
         ) : null}
 
-        {vista === "produtos" ? (
-          <div className="menu-conteudo">
-            <button type="button" className="secundario" onClick={() => setVista("inicio")}>
-              Voltar
-            </button>
-            {produtos.length ? (
-              <ul className="menu-registros">
-                {produtos.map((produto) => (
-                  <li key={produto.id} className="menu-bolha">
-                    <div className="menu-bolha-topo">
-                      <button
-                        type="button"
-                        className="menu-bolha-abrir"
-                        onClick={() => {
-                          onUsarProduto(produto);
-                          onFechar();
-                        }}
-                      >
-                        <strong>{produto.nome}</strong>
-                        <span>
-                          {formatBRL(produto.custoUnitario)}
-                          {produto.impostoNome ? ` · ${produto.impostoNome}` : ""}
-                        </span>
-                      </button>
-                      <div className="menu-registro-acoes">
-                        <button
-                          type="button"
-                          className="texto"
-                          onClick={() => {
-                            onEditarProduto(produto);
-                            onFechar();
-                          }}
-                        >
-                          Editar
-                        </button>
-                        {confirmar === `produto:${produto.id}` ? (
-                          <button
-                            type="button"
-                            className="texto perigo"
-                            onClick={() => {
-                              onExcluirProduto(produto.id);
-                              setConfirmar(null);
-                            }}
-                          >
-                            Confirmar
-                          </button>
-                        ) : (
-                          <button type="button" className="texto" onClick={() => setConfirmar(`produto:${produto.id}`)}>
-                            Excluir
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="nota">Use o + para guardar um item.</p>
-            )}
-            <button
-              type="button"
-              className="secundario"
-              onClick={() => {
-                onAbrirProdutos();
-                onFechar();
-              }}
-            >
-              Abrir lista completa
-            </button>
-          </div>
-        ) : null}
-
         {vista === "impostos" ? (
           <div className="menu-conteudo">
-            <button type="button" className="secundario" onClick={() => setVista("inicio")}>
-              Voltar
-            </button>
             <h3>Empresas salvas</h3>
             {presets.length ? (
               <ul className="menu-registros">
@@ -355,21 +272,16 @@ export function Menu({
 
         {vista === "docs" ? (
           <div className="menu-conteudo docs">
-            <button type="button" className="secundario" onClick={() => setVista("inicio")}>
-              Voltar
-            </button>
             <Documentacao />
           </div>
         ) : null}
       </div>
-    </div>
+    </Modal>
   );
 }
 
 function tituloVista(vista: Vista) {
   switch (vista) {
-    case "produtos":
-      return "Itens salvos";
     case "impostos":
       return "Impostos salvos";
     case "docs":
@@ -387,18 +299,22 @@ function Documentacao() {
         <p>
           Ela ajuda a precificar e a medir lucro em marketplaces (Shopee, Mercado Livre, TikTok Shop, Shein, Temu e Magalu). Há três modos:{" "}
           <strong>Preço</strong> (quanto cobrar para atingir uma meta), <strong>Lucro</strong> (o que sobra de um preço já publicado) e{" "}
-          <strong>Custo</strong> (gasto de uma unidade).
+          <strong>Custo</strong> (gasto de uma unidade e dos kits).
+        </p>
+      </section>
+      <section>
+        <h3>Produtos e kits</h3>
+        <p>
+          Monte o custo na aba Custo e salve. Na seção Kits, crie kits de 3, 5, 10 unidades: cada kit usa o custo da unidade sem a embalagem
+          unitária e soma a embalagem do kit inteiro. Em <strong>Produtos</strong>, toque no produto ou num kit para levar o custo para o
+          Preço e o Lucro.
         </p>
       </section>
       <section>
         <h3>Imposto do item e imposto da empresa</h3>
         <p>
           São escolhas <strong>independentes</strong>. O imposto do item entra no cálculo daquele produto. O imposto da empresa fica na
-          lista de empresas (CNPJ, tipo, alíquota e base) para reaproveitar em outros itens. Mudar um não altera o outro automaticamente.
-        </p>
-        <p>
-          No formulário da conta você ajusta o tipo e a alíquota usados neste cálculo. No botão <strong>+</strong> você separa Item, Imposto
-          do item e Imposto da empresa. No menu dá para editar ou excluir produtos e impostos salvos.
+          lista de empresas (CNPJ, tipo, alíquota e base) para reaproveitar em outros itens. Os dois ficam em <strong>Guardar</strong>.
         </p>
       </section>
       <section>
@@ -408,7 +324,6 @@ function Documentacao() {
           Lucro presumido ~5,93% federal, Lucro real 9,25% (PIS/COFINS não cumulativo), MEI 0%, ICMS 18%, ISS 5%, PIS/COFINS 3,65%
           cumulativo, IPI 10%. Sempre confira com o seu contador.
         </p>
-        <p>Se criar um tipo em Outro ou um imposto extra, o nome entra no dropdown para a próxima vez — não fica preso em “Outro”.</p>
       </section>
       <section>
         <h3>Taxas do marketplace</h3>
@@ -418,30 +333,22 @@ function Documentacao() {
         </p>
       </section>
       <section>
-        <h3>Outras despesas</h3>
+        <h3>Outras despesas e comissão da loja</h3>
         <p>
-          Ads, afiliados, gestor e antecipação também ficam em um bloco recolhível. Cada despesa pode ser percentual ou valor fixo, com base
-          no preço efetivo, anúncio, custo ou repasse.
+          Ads, afiliados, comissão da loja e antecipação ficam em um bloco recolhível. A <strong>comissão da loja</strong> é um percentual
+          sobre o repasse (o valor de saque: preço menos comissão e taxa fixa da plataforma), antes de imposto e custo.
         </p>
       </section>
       <section>
-        <h3>Resultado no celular</h3>
+        <h3>Resultado</h3>
         <p>
-          O painel de resultado só abre depois de tocar em Calcular. Ele sobe como folha: segure a borda superior e arraste para ajustar a
-          altura ou fechar. Acima ficam bolhas com o valor principal (preço ideal efetivo, lucro da venda ou custo unitário) e um segundo
-          resumo.
+          Depois do primeiro Calcular, o resultado se atualiza sozinho a cada mudança. No celular ele sobe como folha: arraste a alça para
+          ajustar a altura, ou toque nela para fechar.
         </p>
       </section>
       <section>
-        <h3>Produtos e simulações</h3>
-        <p>
-          Guarde produtos pelo + ou pela aba Custo. Em Preço/Lucro, o campo “Produtos salvos” busca por nome. Simulações gravadas ficam na
-          lista completa.
-        </p>
-      </section>
-      <section>
-        <h3>Recalcular</h3>
-        <p>Depois de mudar um campo, toque de novo em Calcular. Não há recálculo automático nem aviso “calcule de novo”.</p>
+        <h3>Simulações</h3>
+        <p>Salve um cálculo pelo resultado. Em Simulações, elas ficam separadas entre Preço e Lucro, com abrir, duplicar e excluir.</p>
       </section>
     </article>
   );
