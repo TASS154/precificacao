@@ -103,6 +103,8 @@ export interface EntradaResolvida extends Configs {
   valorNota: number | null;
   impostosExtras: { id: string; nome: string; aliquota: number }[];
   despesas: Despesa[];
+  /** Taxas ajustadas pelo usuário (só o que difere do padrão). */
+  taxas?: Record<string, number>;
 }
 
 export interface Linha {
@@ -154,7 +156,21 @@ export type ModoCusto = "fabricacao" | "revenda" | "ambos";
 export interface ItemCusto {
   id: string;
   descricao: string;
+  /** Custo desta linha por unidade do produto. Com material da lista: preço × quantidade. */
   valor: number;
+  /** Material da lista de materiais que originou a linha. */
+  materialId?: string;
+  /** Quanto do material vai em cada unidade do produto. */
+  quantidade?: number;
+}
+
+export interface Material {
+  id: string;
+  nome: string;
+  /** Unidade de compra: "un", "m", "kg", "folha"... */
+  unidade: string;
+  /** Preço de uma unidade. */
+  preco: number;
 }
 
 export interface Produto {
@@ -260,6 +276,10 @@ export interface Preferencias {
   impostoBase: BaseTributavel;
   presetsImposto: PresetImposto[];
   tiposImposto: TipoImpostoSalvo[];
+  /** Taxas dos marketplaces que o usuário alterou (só o que difere do padrão). */
+  taxas: Record<string, number>;
+  /** Lista de materiais reutilizáveis nos produtos. */
+  materiais: Material[];
 }
 
 export interface BancoLocal {

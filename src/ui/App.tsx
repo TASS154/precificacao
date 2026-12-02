@@ -1,8 +1,22 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { impostoDaEdicao, textoAliquota, type ImpostoEdicao } from "../domain/imposto";
-import type { BancoLocal, Cotacao, Formulario, KitProduto, ModoCusto, PresetImposto, Produto, SimulacaoSalva } from "../domain/types";
+import type {
+  BancoLocal,
+  Cotacao,
+  Formulario,
+  KitProduto,
+  Material,
+  MarketplaceId,
+  ModoCusto,
+  PresetImposto,
+  Produto,
+  SimulacaoSalva,
+} from "../domain/types";
 import { resumoDaCotacao, resumoValido } from "../domain/limites";
 import * as acoes from "../state/acoesBanco";
+import * as config from "../state/acoesConfig";
+import { aplicarImportacao, type ModoImportacao } from "../domain/arquivoDados";
+import { atualizarLinhas, produtosQueUsam } from "../domain/materiais";
 import { guardarNoBanco, type DadosGuardar } from "../state/guardar";
 import { carregarBanco, formularioCompleto, persistirBanco } from "../storage";
 import { tutorialVisto } from "../tutorial";
@@ -197,6 +211,44 @@ export function App() {
     avisar(banco.preferencias.presetsImposto.length <= 1 ? "Mantido o imposto padrão." : "Imposto excluído da lista.");
   }
 
+  // ---------- taxas, materiais e dados ----------
+
+  function salvarMaterial(material: Material) {
+    const antes = banco;
+    const resultado = config.salvarMaterial(banco, material);
+    setBanco(resultado.banco);
+    // A tela de custo também usa os preços novos.
+    setRascunho((atual) => ({
+      ...atual,
+      materiais: atualizarLinhas(atual.materiais, resultado.banco.preferencias.materiais),
+      outros: atualizarLinhas(atual.outros, resultado.banco.preferencias.materiais),
+    }));
+    if (!resultado.alterados.length) {
+      avisar("Material salvo.");
+      return;
+    }
+    oferecerDesfazer({
+      texto: `Material salvo. Custo recalculado em ${resultado.alterados.length} produto(s).`,
+      acao: () => setBanco(antes),
+    });
+  }
+
+  function excluirMaterial(id: string) {
+    const antes = banco;
+    setBanco((atual) => config.removerMaterial(atual, id));
+    oferecerDesfazer({ texto: "Material excluído.", acao: () => setBanco(antes) });
+  }
+
+  function importarDados(dados: BancoLocal, modo: ModoImportacao) {
+    const antes = banco;
+    setBanco((atual) => aplicarImportacao(atual, dados, modo));
+    setRascunho(rascunhoVazio());
+    oferecerDesfazer({
+      texto: modo === "mesclar" ? "Dados mesclados." : "Dados substituídos pelo arquivo.",
+      acao: () => setBanco(antes),
+    });
+  }
+
   // ---------- simulações ----------
 
   function salvarSimulacao(nome: string, calculadora: "ideal" | "lucro", cotacao: Cotacao) {
@@ -292,6 +344,7 @@ export function App() {
           <div className={classePalco} key={visivel}>
             {visivel === "custo" ? (
               <Custo
+                materiaisLista={banco.preferencias.materiais}
                 rascunho={rascunho}
                 onChange={setRascunho}
                 onSalvar={salvarProduto}
@@ -311,6 +364,8 @@ export function App() {
                 onSalvarSimulacao={salvarSimulacao}
                 onEscolher={() => setGaleriaAberta(true)}
                 tiposSalvos={banco.preferencias.tiposImposto}
+                taxas={banco.preferencias.taxas}
+                onAviso={avisar}
                 tourAlvo={tourAlvo}
               />
             )}
@@ -379,6 +434,18 @@ export function App() {
             presets={banco.preferencias.presetsImposto}
             tiposSalvos={banco.preferencias.tiposImposto}
             totalProdutos={banco.produtos.length}
+            banco={banco}
+            usosMateriais={Object.fromEntries(
+              banco.preferencias.materiais.map((item) => [item.id, produtosQueUsam(banco.produtos, item.id)]),
+            )}
+            onTaxa={(chave, valor) => setBanco((atual) => config.definirTaxa(atual, chave, valor))}
+            onRestaurarTaxas={(marketplace: MarketplaceId) => {
+              setBanco((atual) => config.restaurarTaxas(atual, marketplace));
+              avisar("Taxas voltaram ao padrão.");
+            }}
+            onSalvarMaterial={salvarMaterial}
+            onExcluirMaterial={excluirMaterial}
+            onAplicarImportacao={importarDados}
             modo={visivel}
             custoModo={rascunho.modo}
             guardarParte={parteTour}

@@ -1,5 +1,6 @@
 import { cnpjCompleto } from "../domain/imposto";
 import { parseNumero, roundMoney, roundPercent } from "../domain/money";
+import { taxa, type TaxasPersonalizadas } from "../domain/taxas";
 import type { Cotacao, EntradaResolvida, Formulario, Meta } from "../domain/types";
 
 export interface Resolvido {
@@ -12,7 +13,7 @@ function numeroOpcional(texto: string): number {
   return parseNumero(texto) ?? 0;
 }
 
-export function resolver(form: Formulario, modo: "ideal" | "lucro"): Resolvido {
+export function resolver(form: Formulario, modo: "ideal" | "lucro", taxas?: TaxasPersonalizadas): Resolvido {
   const motivos: string[] = [];
   const custo = parseNumero(form.custoUnitario);
   if (custo == null) motivos.push("Informe o custo.");
@@ -54,8 +55,13 @@ export function resolver(form: Formulario, modo: "ideal" | "lucro"): Resolvido {
     return { motivos: ["Informe o valor da nota."], meta };
   }
 
+  const ml = form.configs.ml.comissaoManual
+    ? form.configs.ml
+    : { ...form.configs.ml, comissao: taxa(taxas, form.configs.ml.anuncio === "premium" ? "ml.premium" : "ml.classico") };
   const entrada: EntradaResolvida = {
     ...form.configs,
+    ml,
+    taxas,
     marketplace: form.marketplace,
     origem: modo === "lucro" ? "anuncio" : "efetivo",
     precoEfetivo: precoAnuncio,

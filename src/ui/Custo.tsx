@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { LIMITES } from "../domain/limites";
 import { formatBRL } from "../domain/money";
-import type { ItemCusto, Produto } from "../domain/types";
+import { textoUnidade, valorDaLinha } from "../domain/materiais";
+import type { ItemCusto, Material, Produto } from "../domain/types";
 import { Campo, CampoNumero, Opcao } from "./Campo";
 import {
   kitVazio,
@@ -20,7 +21,9 @@ export function Custo({
   onChange,
   onSalvar,
   onUsar,
+  materiaisLista = [],
 }: {
+  materiaisLista?: Material[];
   rascunho: RascunhoCusto;
   onChange: (rascunho: RascunhoCusto) => void;
   onSalvar: (produto: Produto) => void;
@@ -104,6 +107,7 @@ export function Custo({
             <Linhas
               titulo="Materiais e componentes"
               tour="materiais"
+              lista={materiaisLista}
               itens={rascunho.materiais}
               maximo={LIMITES.materiais}
               onChange={(materiais) => onChange({ ...rascunho, materiais })}
@@ -233,7 +237,9 @@ function Linhas({
   vazio = false,
   tour,
   maximo,
+  lista = [],
 }: {
+  lista?: Material[];
   titulo: string;
   itens: ItemCusto[];
   onChange: (itens: ItemCusto[]) => void;
@@ -245,29 +251,70 @@ function Linhas({
   return (
     <section className="bloco" data-tour={tour}>
       <h3>{titulo}</h3>
-      {itens.map((item) => (
-        <div className="dupla linha-item" key={item.id}>
-          <label className="campo">
-            <span className="rotulo">Descrição</span>
-            <input
-              value={item.descricao}
-              maxLength={LIMITES.descricaoCusto}
-              onChange={(evento) =>
-                onChange(itens.map((atual) => (atual.id === item.id ? { ...atual, descricao: evento.target.value } : atual)))
-              }
-            />
-          </label>
-          <CampoNumero
-            label="Valor por unidade"
-            value={item.valor}
-            vazio={0}
-            onChange={(valor) => onChange(itens.map((atual) => (atual.id === item.id ? { ...atual, valor: valor ?? 0 } : atual)))}
-          />
-          <button type="button" className="texto" onClick={() => onChange(itens.filter((atual) => atual.id !== item.id))}>
-            Remover
-          </button>
-        </div>
-      ))}
+      {itens.map((item) => {
+        const material = item.materialId ? lista.find((atual) => atual.id === item.materialId) : undefined;
+        const mudar = (parcial: Partial<ItemCusto>) =>
+          onChange(itens.map((atual) => (atual.id === item.id ? { ...atual, ...parcial } : atual)));
+        function escolherMaterial(id: string) {
+          const escolhido = lista.find((atual) => atual.id === id);
+          if (!escolhido) {
+            // Volta a ser uma linha digitada, com o último valor.
+            onChange(
+              itens.map((atual) => (atual.id === item.id ? { id: atual.id, descricao: atual.descricao, valor: atual.valor } : atual)),
+            );
+            return;
+          }
+          const quantidade = item.quantidade ?? 1;
+          mudar({
+            materialId: escolhido.id,
+            quantidade,
+            descricao: item.descricao.trim() ? item.descricao : escolhido.nome,
+            valor: valorDaLinha(escolhido.preco, quantidade),
+          });
+        }
+        return (
+          <div className="linha-bloco" key={item.id}>
+            {lista.length ? (
+              <label className="campo">
+                <span className="rotulo">Material da lista</span>
+                <select value={material ? material.id : ""} onChange={(evento) => escolherMaterial(evento.target.value)}>
+                  <option value="">Digitar o valor</option>
+                  {lista.map((atual) => (
+                    <option key={atual.id} value={atual.id}>
+                      {atual.nome} · {formatBRL(atual.preco)}/{textoUnidade(atual)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            <div className="dupla linha-item">
+              <label className="campo">
+                <span className="rotulo">Descrição</span>
+                <input
+                  value={item.descricao}
+                  maxLength={LIMITES.descricaoCusto}
+                  onChange={(evento) => mudar({ descricao: evento.target.value })}
+                />
+              </label>
+              {material ? (
+                <CampoNumero
+                  label={`Quantidade (${textoUnidade(material)})`}
+                  value={item.quantidade ?? 1}
+                  vazio={0}
+                  casas={3}
+                  hint={`= ${formatBRL(item.valor)} por unidade do produto`}
+                  onChange={(quantidade) => mudar({ quantidade: quantidade ?? 0, valor: valorDaLinha(material.preco, quantidade ?? 0) })}
+                />
+              ) : (
+                <CampoNumero label="Valor por unidade" value={item.valor} vazio={0} onChange={(valor) => mudar({ valor: valor ?? 0 })} />
+              )}
+              <button type="button" className="texto" onClick={() => onChange(itens.filter((atual) => atual.id !== item.id))}>
+                Remover
+              </button>
+            </div>
+          </div>
+        );
+      })}
       {!itens.length && vazio ? <p className="apoio">Nenhum custo extra.</p> : null}
       <button
         type="button"

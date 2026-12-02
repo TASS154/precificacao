@@ -1,6 +1,7 @@
 // Taxas de shein. Separado de engine.ts (Fase 6); cotar() e calcularPrecoIdeal() continuam lá.
 import { roundPercent } from "../money";
 import type { EntradaResolvida, Linha } from "../types";
+import { taxa } from "../taxas";
 import { linha, freteInformado } from "./comum";
 
 export function taxasShein(
@@ -9,7 +10,7 @@ export function taxasShein(
   bloqueios: string[],
   avisos: string[],
 ): { linhas: Linha[]; faixa: string } {
-  let comissao = entrada.shein.categoria === "vestuario" ? 0.2 : 0.18;
+  let comissao = taxa(entrada.taxas, entrada.shein.categoria === "vestuario" ? "shein.vestuario" : "shein.papelaria") / 100;
   if (entrada.shein.novoVendedor) {
     comissao = 0;
     avisos.push("Comissão zerada apenas nos primeiros 30 dias de vendedor novo.");

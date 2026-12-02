@@ -1,4 +1,5 @@
 import { FONTES, TAXAS_CONFERIDAS_EM } from "../../domain/defaults";
+import { ajustesDoMarketplace, taxa, type TaxasPersonalizadas } from "../../domain/taxas";
 import { MARKETPLACES } from "../../domain/types";
 import type { Formulario } from "../../domain/types";
 import { ConfigShopee } from "./config/ConfigShopee";
@@ -8,7 +9,13 @@ import { ConfigShein } from "./config/ConfigShein";
 import { ConfigTemu } from "./config/ConfigTemu";
 import { ConfigMagalu } from "./config/ConfigMagalu";
 
-function resumoTaxas(formulario: Formulario): string {
+/** Comissão em uso: a digitada na conta ou a da tabela de taxas. */
+export function comissaoMl(formulario: Formulario, taxas?: TaxasPersonalizadas): number {
+  const ml = formulario.configs.ml;
+  return ml.comissaoManual ? ml.comissao : taxa(taxas, ml.anuncio === "premium" ? "ml.premium" : "ml.classico");
+}
+
+function resumoTaxas(formulario: Formulario, taxas?: TaxasPersonalizadas): string {
   const mercado = MARKETPLACES.find((item) => item.id === formulario.marketplace)?.nome ?? "Marketplace";
   switch (formulario.marketplace) {
     case "shopee":
@@ -16,7 +23,7 @@ function resumoTaxas(formulario: Formulario): string {
         ? `${mercado}: taxas manuais`
         : `${mercado}: tabela automática`;
     case "mercadolivre":
-      return `${mercado}: ${formulario.configs.ml.anuncio === "premium" ? "Premium" : "Clássico"} · ${String(formulario.configs.ml.comissao).replace(".", ",")}%`;
+      return `${mercado}: ${formulario.configs.ml.anuncio === "premium" ? "Premium" : "Clássico"} · ${String(comissaoMl(formulario, taxas)).replace(".", ",")}%`;
     case "tiktok":
       return formulario.configs.tiktok.comissaoManual != null || formulario.configs.tiktok.tarifaManual != null
         ? `${mercado}: taxas manuais`
@@ -34,11 +41,13 @@ function resumoTaxas(formulario: Formulario): string {
 
 export function Regras({
   formulario,
+  taxas,
   onChange,
   aberto,
   onAberto,
 }: {
   formulario: Formulario;
+  taxas?: TaxasPersonalizadas;
   onChange: (updater: (form: Formulario) => Formulario) => void;
   aberto: boolean;
   onAberto: (aberto: boolean) => void;
@@ -54,12 +63,12 @@ export function Regras({
         <summary>
           <span>
             <strong>Taxas e logística</strong>
-            <small>{resumoTaxas(formulario)}</small>
+            <small>{resumoTaxas(formulario, taxas)}</small>
           </span>
         </summary>
         {formulario.marketplace === "shopee" ? <ConfigShopee formulario={formulario} configs={configs} /> : null}
 
-        {formulario.marketplace === "mercadolivre" ? <ConfigMercadoLivre formulario={formulario} configs={configs} /> : null}
+        {formulario.marketplace === "mercadolivre" ? <ConfigMercadoLivre formulario={formulario} taxas={taxas} configs={configs} /> : null}
 
         {formulario.marketplace === "tiktok" ? <ConfigTikTok formulario={formulario} configs={configs} /> : null}
 
@@ -72,7 +81,11 @@ export function Regras({
         <p className="apoio">
           {fonte.status} · {fonte.vigencia}. {fonte.nota}
         </p>
-        <p className="apoio">Taxas conferidas em {TAXAS_CONFERIDAS_EM}.</p>
+        <p className="apoio">
+          {ajustesDoMarketplace(taxas, formulario.marketplace)
+            ? "Há taxas ajustadas por você no Menu (Taxas dos marketplaces)."
+            : `Taxas conferidas em ${TAXAS_CONFERIDAS_EM}.`}
+        </p>
       </details>
     </section>
   );

@@ -75,6 +75,8 @@ export function preferenciasPadrao(): Preferencias {
     impostoBase: "venda",
     presetsImposto: [{ id: "padrao-simples", nome: "Simples Nacional", cnpj: "", aliquota: 9, base: "venda" }],
     tiposImposto: [],
+    taxas: {},
+    materiais: [],
   };
 }
 
