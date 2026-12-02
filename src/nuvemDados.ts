@@ -3,7 +3,7 @@
 // testes validem exatamente o formato que o app grava.
 
 import { serverTimestamp, Timestamp, type DocumentData } from "firebase/firestore";
-import type { BancoLocal, Formulario, Produto, SimulacaoSalva } from "./domain/types";
+import type { BancoLocal, Formulario, Preferencias, Produto, SimulacaoSalva } from "./domain/types";
 import { formularioCompleto, preferenciasCompletas } from "./storage";
 
 export function limpo<T>(valor: T): T {
@@ -19,11 +19,21 @@ export function formularioParaNuvem(formulario: Partial<Formulario>) {
   });
 }
 
+/** Taxas e materiais só vão quando existem: documentos antigos e as regras antigas seguem valendo. */
+export function preferenciasParaNuvem(preferencias: Preferencias) {
+  const { taxas, materiais, ...resto } = preferenciasCompletas(preferencias);
+  return limpo({
+    ...resto,
+    ...(Object.keys(taxas).length ? { taxas } : {}),
+    ...(materiais.length ? { materiais } : {}),
+  });
+}
+
 /** Campos do documento de estado, sem o carimbo de horário. */
 export function estadoParaNuvem(banco: Pick<BancoLocal, "formulario" | "preferencias">) {
   return {
     formulario: formularioParaNuvem(banco.formulario),
-    preferencias: limpo(preferenciasCompletas(banco.preferencias)),
+    preferencias: preferenciasParaNuvem(banco.preferencias),
   };
 }
 

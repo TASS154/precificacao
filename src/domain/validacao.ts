@@ -2,6 +2,7 @@
 // nuvem. Fica fora de limites.ts para não entrar no JS do primeiro render
 // (só a nuvem, carregada sob demanda, usa).
 import { LIMITES, resumoValido, TEXTO_FORMULARIO } from "./limites";
+import { MAXIMO_TAXAS, problemaDasTaxas } from "./taxas";
 
 type Dados = Record<string, unknown>;
 
@@ -35,6 +36,8 @@ function problemaItemCusto(item: unknown): string | null {
   if (!ehTexto(dados.id, LIMITES.id, true)) return "linha de custo sem identificador";
   if (!ehTexto(dados.descricao, LIMITES.descricaoCusto)) return `descrição com mais de ${LIMITES.descricaoCusto} caracteres`;
   if (!ehNaoNegativo(dados.valor)) return "valor de custo negativo ou grande demais";
+  if (dados.materialId != null && !ehTexto(dados.materialId, LIMITES.id)) return "material da linha inválido";
+  if (dados.quantidade != null && !ehNaoNegativo(dados.quantidade)) return "quantidade do material inválida";
   return null;
 }
 
@@ -180,6 +183,28 @@ export function problemaDasPreferencias(dados: Dados): string | null {
     !ehTexto(dados.impostoAliquota, LIMITES.valorCurto)
   ) {
     return "imposto padrão inválido";
+  }
+  const taxas = dados.taxas;
+  if (taxas != null) {
+    if (typeof taxas !== "object" || Array.isArray(taxas) || Object.keys(taxas as Dados).length > MAXIMO_TAXAS) return "taxas inválidas";
+    const problema = problemaDasTaxas(taxas);
+    if (problema) return problema;
+  }
+  if (dados.materiais != null) {
+    const materiais = lista(dados.materiais);
+    if (!materiais || materiais.length > LIMITES.materiaisLista) return `até ${LIMITES.materiaisLista} materiais`;
+    for (const item of materiais) {
+      const material = item as Dados;
+      if (
+        !material ||
+        !ehTexto(material.id, LIMITES.id, true) ||
+        !ehTexto(material.nome, LIMITES.nomeMaterial, true) ||
+        !ehTexto(material.unidade, LIMITES.unidadeMaterial) ||
+        !ehNaoNegativo(material.preco)
+      ) {
+        return `material “${String(material?.nome ?? "")}” inválido`;
+      }
+    }
   }
   return null;
 }

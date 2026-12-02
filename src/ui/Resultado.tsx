@@ -2,6 +2,7 @@ import { formatBRL, formatPercent } from "../domain/money";
 import type { Cotacao, Meta, ResultadoIdeal } from "../domain/types";
 import { rotuloMeta, statusDoResultado } from "../domain/engine";
 import { LIMITES, resumoDaCotacao, resumoValido } from "../domain/limites";
+import { BotaoCompartilhar } from "./Compartilhar";
 
 export function ResultadoIdealPainel({
   resultado,
@@ -9,12 +10,14 @@ export function ResultadoIdealPainel({
   nomeSimulacao,
   onNome,
   onSalvar,
+  onCompartilhar,
 }: {
   resultado: ResultadoIdeal;
   meta: Meta;
   nomeSimulacao: string;
   onNome: (nome: string) => void;
   onSalvar: () => void;
+  onCompartilhar?: () => void;
 }) {
   if (!resultado.ok || !resultado.cotacao) {
     return (
@@ -33,7 +36,10 @@ export function ResultadoIdealPainel({
   const cotacao = resultado.cotacao;
   return (
     <section className="resultado" aria-live="polite">
-      <p className="kicker">Preço ideal efetivo</p>
+      <div className="cabeca-resultado">
+        <p className="kicker">Preço ideal efetivo</p>
+        {onCompartilhar ? <BotaoCompartilhar onClick={onCompartilhar} /> : null}
+      </div>
       <p className="numero">{formatBRL(cotacao.precoEfetivo)}</p>
       <p className="meta-usada">Meta usada: {rotuloMeta(meta)}</p>
       {cotacao.precoAnuncio !== cotacao.precoEfetivo ? (
@@ -53,12 +59,14 @@ export function ResultadoLucroPainel({
   nomeSimulacao,
   onNome,
   onSalvar,
+  onCompartilhar,
 }: {
   cotacao: Cotacao;
   meta: Meta | null;
   nomeSimulacao: string;
   onNome: (nome: string) => void;
   onSalvar: () => void;
+  onCompartilhar?: () => void;
 }) {
   if (!cotacao.ok) {
     return (
@@ -75,7 +83,10 @@ export function ResultadoLucroPainel({
   const status = statusDoResultado(cotacao.lucro, meta, cotacao);
   return (
     <section className="resultado" aria-live="polite">
-      <p className="kicker">Lucro da venda</p>
+      <div className="cabeca-resultado">
+        <p className="kicker">Lucro da venda</p>
+        {onCompartilhar ? <BotaoCompartilhar onClick={onCompartilhar} /> : null}
+      </div>
       <p className="numero">{formatBRL(cotacao.lucro)}</p>
       <p className={`status status-${status.status}`}>{status.texto}</p>
       {meta ? <p className="meta-usada">Meta informada: {rotuloMeta(meta)}</p> : <p className="meta-usada">Sem meta nesta conta</p>}

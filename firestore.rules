@@ -185,14 +185,16 @@ service cloud.firestore {
 
     function preferenciasValidas(item) {
       return item is map
-        && item.keys().hasOnly(['configs', 'impostoNome', 'impostoCnpj', 'impostoAliquota', 'impostoBase', 'presetsImposto', 'tiposImposto'])
+        && item.keys().hasOnly(['configs', 'impostoNome', 'impostoCnpj', 'impostoAliquota', 'impostoBase', 'presetsImposto', 'tiposImposto', 'taxas', 'materiais'])
         && configsValidas(item.configs)
         && texto(item.impostoNome, 80)
         && texto(item.impostoCnpj, 14)
         && texto(item.impostoAliquota, 20)
         && item.impostoBase in ['venda', 'nota']
         && listaPresetsValida(item.presetsImposto)
-        && listaAte(item.tiposImposto, 30);
+        && listaAte(item.tiposImposto, 30)
+        && (!('taxas' in item) || (item.taxas is map && item.taxas.size() <= 25))
+        && (!('materiais' in item) || listaAte(item.materiais, 200));
     }
 
     function estadoValido() {

@@ -1,12 +1,15 @@
 import { CampoNumero, Check, Opcao } from "../../Campo";
+import { taxa, type TaxasPersonalizadas } from "../../../domain/taxas";
 import type { Formulario } from "../../../domain/types";
 
 /** Taxas e logística de mercadolivre (bloco de Regras). */
 export function ConfigMercadoLivre({
   formulario,
+  taxas,
   configs,
 }: {
   formulario: Formulario;
+  taxas?: TaxasPersonalizadas;
   configs: (updater: (configs: Formulario["configs"]) => Formulario["configs"]) => void;
 }) {
   return (
@@ -17,7 +20,7 @@ export function ConfigMercadoLivre({
           onClick={() =>
             configs((c) => ({
               ...c,
-              ml: { ...c.ml, anuncio: "classico", comissao: c.ml.comissaoManual ? c.ml.comissao : 11.5 },
+              ml: { ...c.ml, anuncio: "classico", comissao: c.ml.comissaoManual ? c.ml.comissao : taxa(taxas, "ml.classico") },
             }))
           }
         >
@@ -28,7 +31,7 @@ export function ConfigMercadoLivre({
           onClick={() =>
             configs((c) => ({
               ...c,
-              ml: { ...c.ml, anuncio: "premium", comissao: c.ml.comissaoManual ? c.ml.comissao : 16.5 },
+              ml: { ...c.ml, anuncio: "premium", comissao: c.ml.comissaoManual ? c.ml.comissao : taxa(taxas, "ml.premium") },
             }))
           }
         >
@@ -38,8 +41,12 @@ export function ConfigMercadoLivre({
       <div className="dupla">
         <CampoNumero
           label="Comissão (%)"
-          value={formulario.configs.ml.comissao}
-          vazio={11.5}
+          value={
+            formulario.configs.ml.comissaoManual
+              ? formulario.configs.ml.comissao
+              : taxa(taxas, formulario.configs.ml.anuncio === "premium" ? "ml.premium" : "ml.classico")
+          }
+          vazio={taxa(taxas, "ml.classico")}
           onChange={(comissao) => configs((c) => ({ ...c, ml: { ...c.ml, comissao: comissao ?? c.ml.comissao, comissaoManual: true } }))}
         />
         <label className="campo">
@@ -153,7 +160,10 @@ export function ConfigMercadoLivre({
           type="button"
           className="texto"
           onClick={() =>
-            configs((c) => ({ ...c, ml: { ...c.ml, comissaoManual: false, comissao: c.ml.anuncio === "classico" ? 11.5 : 16.5 } }))
+            configs((c) => ({
+              ...c,
+              ml: { ...c.ml, comissaoManual: false, comissao: taxa(taxas, c.ml.anuncio === "classico" ? "ml.classico" : "ml.premium") },
+            }))
           }
         >
           Restaurar comissão de referência

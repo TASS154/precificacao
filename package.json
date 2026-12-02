@@ -13,7 +13,8 @@
     "format:check": "prettier --check .",
     "test:rules": "firebase emulators:exec --only firestore --project demo-precificar \"vitest run --config vitest.rules.config.ts\"",
     "backup": "node scripts/backup-firestore.mjs",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "firebase": "^13.1.0",
@@ -23,6 +24,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@firebase/rules-unit-testing": "^6.0.0",
+    "@playwright/test": "^1.65.2",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/react": "^19.1.12",

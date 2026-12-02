@@ -3,7 +3,9 @@ import { calcularPrecoIdeal, cotar } from "../domain/engine";
 import { impostoDiverge, textoAliquota } from "../domain/imposto";
 import { formatBRL, parseNumero } from "../domain/money";
 import { MARKETPLACES } from "../domain/types";
+import type { TaxasPersonalizadas } from "../domain/taxas";
 import type { Cotacao, Formulario, Meta, Produto, ResultadoIdeal, TipoImpostoSalvo } from "../domain/types";
+import { Compartilhar, type PedidoCompartilhar } from "./Compartilhar";
 import { FolhaResultado } from "./FolhaResultado";
 import { useEstreito } from "./useEstreito";
 import { Campo } from "./Campo";
@@ -28,6 +30,8 @@ export function Simulador({
   onSalvarSimulacao,
   onEscolher,
   tiposSalvos = [],
+  taxas,
+  onAviso,
   tourAlvo = null,
 }: {
   modo: "ideal" | "lucro";
@@ -38,8 +42,11 @@ export function Simulador({
   onSalvarSimulacao: (nome: string, calculadora: "ideal" | "lucro", resumo: Cotacao) => void;
   onEscolher: () => void;
   tiposSalvos?: TipoImpostoSalvo[];
+  taxas?: TaxasPersonalizadas;
+  onAviso: (texto: string) => void;
   tourAlvo?: string | null;
 }) {
+  const [compartilhar, setCompartilhar] = useState<PedidoCompartilhar | null>(null);
   const [painel, setPainel] = useState<Painel>({ tipo: "vazio" });
   const [nomeSimulacao, setNomeSimulacao] = useState(formulario.nomeProduto);
   // Enquanto a pessoa não digita um nome próprio, ele acompanha o produto.
@@ -79,16 +86,21 @@ export function Simulador({
     setNomeSimulacao(nome);
   }
 
+  /** Foto do que entra na conta: mudar o formulário ou uma taxa pede novo cálculo. */
+  function assinar(form: Formulario): string {
+    return JSON.stringify([form, taxas ?? null]);
+  }
+
   function patch(parcial: Partial<Formulario>) {
     onChange((atual) => ({ ...atual, ...parcial }));
   }
 
   function executar() {
     const form = formularioRef.current;
-    const resolvido = resolver(form, modo);
+    const resolvido = resolver(form, modo, taxas);
     if (!resolvido.entrada || resolvido.motivos.length || (modo === "ideal" && !resolvido.meta)) {
       setPainel({ tipo: "motivos", motivos: resolvido.motivos });
-      setBaseCalculada(JSON.stringify(form));
+      setBaseCalculada(assinar(form));
       setFolhaAberta(true);
       ancora.current?.scrollTo({ top: 0 });
       return;
@@ -98,13 +110,13 @@ export function Simulador({
       const resultado = calcularPrecoIdeal(resolvido.entrada, resolvido.meta);
       const proximo = resultado.cotacao ? sincronizarMetas(form, resultado.cotacao, "ideal") : form;
       onChange(() => proximo);
-      setBaseCalculada(JSON.stringify(proximo));
+      setBaseCalculada(assinar(proximo));
       setPainel({ tipo: "ideal", resultado, meta: resolvido.meta });
     } else {
       const cotacao = cotar(resolvido.entrada);
       const proximo = sincronizarMetas(form, cotacao, "lucro");
       onChange(() => proximo);
-      setBaseCalculada(JSON.stringify(proximo));
+      setBaseCalculada(assinar(proximo));
       setPainel({ tipo: "lucro", cotacao, meta: resolvido.meta });
     }
     window.setTimeout(() => {
@@ -119,13 +131,13 @@ export function Simulador({
     executar();
   }, [versao]);
 
-  const desatualizado = painel.tipo !== "vazio" && baseCalculada !== "" && baseCalculada !== JSON.stringify(formulario);
+  const desatualizado = painel.tipo !== "vazio" && baseCalculada !== "" && baseCalculada !== assinar(formulario);
 
   useEffect(() => {
     if (!desatualizado || sincronizando.current) return;
     const timer = window.setTimeout(() => executar(), 220);
     return () => window.clearTimeout(timer);
-  }, [formulario, desatualizado]);
+  }, [formulario, taxas, desatualizado]);
 
   const custoNumero = parseNumero(formulario.custoUnitario);
   const bolhas = bolhasDoPainel(painel);
@@ -236,7 +248,7 @@ export function Simulador({
             {impostoDiverge(formulario, produtoAtual) ? <p className="nota">Hipótese só nesta conta — o imposto salvo não muda.</p> : null}
           </section>
 
-          <Regras formulario={formulario} onChange={onChange} aberto={taxasAbertas} onAberto={setTaxasAbertas} />
+          <Regras formulario={formulario} taxas={taxas} onChange={onChange} aberto={taxasAbertas} onAberto={setTaxasAbertas} />
 
           <section className="bloco">
             <h3>{modo === "ideal" ? "Meta" : "Meta, se quiser comparar"}</h3>
@@ -324,6 +336,11 @@ export function Simulador({
             onSalvar={() => {
               if (painel.resultado.cotacao) onSalvarSimulacao(nomeSimulacao, "ideal", painel.resultado.cotacao);
             }}
+            onCompartilhar={
+              painel.resultado.cotacao
+                ? () => setCompartilhar({ cotacao: painel.resultado.cotacao as Cotacao, calculadora: "ideal", aberto: true })
+                : undefined
+            }
           />
         ) : null}
         {painel.tipo === "lucro" ? (
@@ -333,9 +350,19 @@ export function Simulador({
             nomeSimulacao={nomeSimulacao}
             onNome={mudarNome}
             onSalvar={() => onSalvarSimulacao(nomeSimulacao, "lucro", painel.cotacao)}
+            onCompartilhar={() => setCompartilhar({ cotacao: painel.cotacao, calculadora: "lucro", aberto: true })}
           />
         ) : null}
       </FolhaResultado>
+      {compartilhar ? (
+        <Compartilhar
+          pedido={compartilhar}
+          nomeProduto={nomeSimulacao || formulario.nomeProduto}
+          marketplace={formulario.marketplace}
+          onFechar={() => setCompartilhar((atual) => (atual ? { ...atual, aberto: false } : atual))}
+          onAviso={onAviso}
+        />
+      ) : null}
     </div>
   );
 }

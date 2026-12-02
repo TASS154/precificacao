@@ -1,13 +1,17 @@
 import { useEffect, useState } from "react";
 import { formatPercent, parseNumero } from "../domain/money";
 import { TIPOS_IMPOSTO, mascaraCnpj, textoAliquota } from "../domain/imposto";
-import type { ModoCusto, PresetImposto, TipoImpostoSalvo } from "../domain/types";
+import type { ModoImportacao } from "../domain/arquivoDados";
+import type { BancoLocal, MarketplaceId, Material, ModoCusto, PresetImposto, TipoImpostoSalvo } from "../domain/types";
+import { DadosArquivo } from "./menu/DadosArquivo";
+import { Materiais } from "./menu/Materiais";
+import { TaxasMarketplaces } from "./menu/TaxasMarketplaces";
 import type { Aba } from "./Abas";
 import { Campo } from "./Campo";
 import { Tutorial } from "./Tutorial";
 import { Modal } from "./Modal";
 
-type Vista = "inicio" | "tour" | "docs" | "impostos";
+type Vista = "inicio" | "tour" | "docs" | "impostos" | "taxas" | "materiais" | "dados";
 
 export function Menu({
   aberto,
@@ -15,6 +19,13 @@ export function Menu({
   presets,
   tiposSalvos,
   totalProdutos,
+  banco,
+  usosMateriais,
+  onTaxa,
+  onRestaurarTaxas,
+  onSalvarMaterial,
+  onExcluirMaterial,
+  onAplicarImportacao,
   modo,
   custoModo,
   guardarParte,
@@ -35,6 +46,13 @@ export function Menu({
   presets: PresetImposto[];
   tiposSalvos: TipoImpostoSalvo[];
   totalProdutos: number;
+  banco: BancoLocal;
+  usosMateriais: Record<string, number>;
+  onTaxa: (chave: string, valor: number | null) => void;
+  onRestaurarTaxas: (marketplace: MarketplaceId) => void;
+  onSalvarMaterial: (material: Material) => void;
+  onExcluirMaterial: (id: string) => void;
+  onAplicarImportacao: (dados: BancoLocal, modo: ModoImportacao) => void;
   modo: Aba;
   custoModo: ModoCusto;
   guardarParte: "item" | "item-imposto" | "empresa" | null;
@@ -114,12 +132,43 @@ export function Menu({
                   : "Nenhum imposto na lista"}
               </span>
             </button>
+            <button type="button" className="menu-item" onClick={() => setVista("taxas")}>
+              <strong>Taxas dos marketplaces</strong>
+              <span>
+                {Object.keys(banco.preferencias.taxas).length
+                  ? `${Object.keys(banco.preferencias.taxas).length} taxa(s) ajustada(s) por você`
+                  : "Comissões, tarifas e tetos. Ajuste quando a plataforma mudar."}
+              </span>
+            </button>
+            <button type="button" className="menu-item" onClick={() => setVista("materiais")}>
+              <strong>Materiais</strong>
+              <span>
+                {banco.preferencias.materiais.length
+                  ? `${banco.preferencias.materiais.length} material(is) com preço único`
+                  : "Cadastre o preço de cada material uma vez."}
+              </span>
+            </button>
+            <button type="button" className="menu-item" onClick={() => setVista("dados")}>
+              <strong>Exportar e importar</strong>
+              <span>Copia de segurança em arquivo, ou levar os dados para outro aparelho.</span>
+            </button>
             <button type="button" className="menu-item" onClick={() => setVista("docs")}>
               <strong>Como funciona</strong>
               <span>Documentação completa da calculadora.</span>
             </button>
           </div>
         ) : null}
+
+        {vista === "taxas" ? <TaxasMarketplaces taxas={banco.preferencias.taxas} onTaxa={onTaxa} onRestaurar={onRestaurarTaxas} /> : null}
+        {vista === "materiais" ? (
+          <Materiais
+            materiais={banco.preferencias.materiais}
+            usos={usosMateriais}
+            onSalvar={onSalvarMaterial}
+            onExcluir={onExcluirMaterial}
+          />
+        ) : null}
+        {vista === "dados" ? <DadosArquivo banco={banco} onAplicar={onAplicarImportacao} /> : null}
 
         {vista === "impostos" ? (
           <div className="menu-conteudo">
@@ -286,6 +335,12 @@ function tituloVista(vista: Vista) {
       return "Impostos salvos";
     case "docs":
       return "Como funciona";
+    case "taxas":
+      return "Taxas";
+    case "materiais":
+      return "Materiais";
+    case "dados":
+      return "Exportar e importar";
     default:
       return "Menu";
   }
@@ -329,7 +384,25 @@ function Documentacao() {
         <h3>Taxas do marketplace</h3>
         <p>
           A tabela da plataforma já entra sozinha. O bloco “Taxas e logística” fica recolhido; abra só para sobrescrever comissão, tarifa ou
-          frete da sua conta.
+          frete da sua conta nesta simulação.
+        </p>
+        <p>
+          Quando a própria plataforma muda uma taxa (por exemplo, a comissão do Mercado Livre), vá em Menu → <strong>Taxas</strong> e ajuste
+          o valor: todas as contas passam a usar o novo, e dá para voltar ao padrão a qualquer momento.
+        </p>
+      </section>
+      <section>
+        <h3>Materiais</h3>
+        <p>
+          Em Menu → <strong>Materiais</strong>, cadastre cada material uma vez, com o preço de uma unidade. No custo do produto, escolha o
+          material e a quantidade usada. Quando o preço mudar na lista, o custo dos produtos que usam o material é recalculado.
+        </p>
+      </section>
+      <section>
+        <h3>Compartilhar e copiar dados</h3>
+        <p>
+          O ícone de compartilhar no resultado gera um texto (para o WhatsApp) ou uma imagem, sem mostrar seu custo, a menos que você
+          marque. Em Menu → <strong>Exportar e importar</strong>, baixe uma cópia de todos os dados ou traga um arquivo para outro aparelho.
         </p>
       </section>
       <section>

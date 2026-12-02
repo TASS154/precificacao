@@ -13,3 +13,6 @@ firestore-debug.log
 ui-debug.log
 dist-auditoria
 auditoria/
+
+test-results/
+playwright-report/

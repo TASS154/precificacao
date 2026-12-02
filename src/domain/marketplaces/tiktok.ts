@@ -1,6 +1,7 @@
 // Taxas de tiktok. Separado de engine.ts (Fase 6); cotar() e calcularPrecoIdeal() continuam lá.
 import { roundMoney, roundPercent, toCents } from "../money";
 import type { AvisoFaixa, EntradaResolvida, Linha } from "../types";
+import { taxa } from "../taxas";
 import { linha } from "./comum";
 
 export function taxasTikTok(
@@ -9,12 +10,18 @@ export function taxasTikTok(
   avisos: string[],
 ): { linhas: Linha[]; faixa: string; avisoFaixa?: AvisoFaixa } {
   const baixo = toCents(preco) < 5000;
-  let comissao = baixo ? 0.1 : 0.06;
-  let tarifa = baixo ? 4 : 6;
-  const manual = entrada.tiktok.comissaoManual != null || entrada.tiktok.tarifaManual != null;
+  const t = (chave: string) => taxa(entrada.taxas, chave);
+  const personalizada = Object.keys(entrada.taxas ?? {}).some((chave) => chave.startsWith("tiktok."));
+  let comissao = (baixo ? t("tiktok.baixo.comissao") : t("tiktok.alto.comissao")) / 100;
+  let tarifa = baixo ? t("tiktok.baixo.tarifa") : t("tiktok.alto.tarifa");
+  const manual = entrada.tiktok.comissaoManual != null || entrada.tiktok.tarifaManual != null || personalizada;
   if (entrada.tiktok.comissaoManual != null) comissao = entrada.tiktok.comissaoManual / 100;
   if (entrada.tiktok.tarifaManual != null) tarifa = entrada.tiktok.tarifaManual;
-  if (manual) avisos.push("Taxa do TikTok Shop alterada manualmente.");
+  if (entrada.tiktok.comissaoManual != null || entrada.tiktok.tarifaManual != null) {
+    avisos.push("Taxa do TikTok Shop alterada manualmente.");
+  } else if (personalizada) {
+    avisos.push("Taxas do TikTok Shop ajustadas por você no Menu.");
+  }
 
   const linhas = [
     linha("comissao", `Comissão ${roundPercent(comissao * 100)}%`, preco * comissao, "plataforma", true),
@@ -22,12 +29,24 @@ export function taxasTikTok(
   ];
   let programaTexto = "sem programa de envio";
   if (entrada.tiktok.programaEnvio) {
-    const bruto = preco * 0.06;
-    const limitado = bruto > 50;
-    const valor = limitado ? 50 : bruto;
-    linhas.push(linha("programa", limitado ? "Programa de envio no teto de R$ 50,00" : "Programa de envio 6%", valor, "logistica", true));
-    programaTexto = limitado ? "programa de envio no teto" : "programa de envio 6%";
-    if (limitado) avisos.push("O programa de envio parou em R$ 50,00. Os 6% não seguem sem limite.");
+    const percentual = t("tiktok.programa");
+    const teto = t("tiktok.teto");
+    const textoPercentual = String(roundPercent(percentual)).replace(".", ",");
+    const textoTeto = teto.toLocaleString("pt-BR", { minimumFractionDigits: 2 });
+    const bruto = preco * (percentual / 100);
+    const limitado = bruto > teto;
+    const valor = limitado ? teto : bruto;
+    linhas.push(
+      linha(
+        "programa",
+        limitado ? `Programa de envio no teto de R$ ${textoTeto}` : `Programa de envio ${textoPercentual}%`,
+        valor,
+        "logistica",
+        true,
+      ),
+    );
+    programaTexto = limitado ? "programa de envio no teto" : `programa de envio ${textoPercentual}%`;
+    if (limitado) avisos.push(`O programa de envio parou em R$ ${textoTeto}. Os ${textoPercentual}% não seguem sem limite.`);
   }
 
   let avisoFaixa: AvisoFaixa | undefined;

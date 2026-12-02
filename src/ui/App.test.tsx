@@ -40,7 +40,7 @@ function campo(rotulo: string): HTMLInputElement {
 
 function precoIdeal(): string {
   const kicker = screen.getByText("Preço ideal efetivo");
-  return kicker.parentElement?.querySelector(".numero")?.textContent ?? "";
+  return kicker.closest(".resultado")?.querySelector(".numero")?.textContent ?? "";
 }
 
 describe("App", () => {

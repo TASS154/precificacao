@@ -1,6 +1,7 @@
 import { formularioPadrao, preferenciasPadrao } from "./domain/defaults";
 import { normalizarPreset } from "./domain/imposto";
-import type { BancoLocal, Configs, Formulario, Preferencias } from "./domain/types";
+import { taxasCompletas } from "./domain/taxas";
+import type { BancoLocal, Configs, Formulario, Material, Preferencias } from "./domain/types";
 
 const CHAVE = "precificar.v1";
 
@@ -45,8 +46,27 @@ export function preferenciasCompletas(parcial?: Partial<Preferencias>): Preferen
           .map((item) => ({ nome: item.nome.trim(), aliquota: item.aliquota }))
           .filter((item) => item.nome)
       : base.tiposImposto,
+    taxas: taxasCompletas(parcial?.taxas),
+    materiais: materiaisCompletos(parcial?.materiais),
     configs: configsCompletas(parcial?.configs),
   };
+}
+
+export function materiaisCompletos(bruto: unknown): Material[] {
+  if (!Array.isArray(bruto)) return [];
+  return bruto
+    .filter(
+      (item): item is Material =>
+        !!item &&
+        typeof item.id === "string" &&
+        typeof item.nome === "string" &&
+        item.nome.trim() !== "" &&
+        typeof item.unidade === "string" &&
+        typeof item.preco === "number" &&
+        Number.isFinite(item.preco) &&
+        item.preco >= 0,
+    )
+    .map((item) => ({ id: item.id, nome: item.nome.trim(), unidade: item.unidade.trim(), preco: item.preco }));
 }
 
 export function bancoInicial(): BancoLocal {
