@@ -223,9 +223,7 @@ describe("estado do catálogo", () => {
   it("nega 201 materiais e taxas que não são um mapa", async () => {
     const materiais = Array.from({ length: 201 }, (_, i) => ({ id: `m${i}`, nome: `Material ${i}`, unidade: "un", preco: 1.5 }));
     await assertFails(gravarEstado({ materiais }));
-    await assertFails(
-      gravarEstado({}, {}, (estado) => ({ ...estado, preferencias: { ...estado.preferencias, taxas: [1, 2] as never } })),
-    );
+    await assertFails(gravarEstado({}, {}, (estado) => ({ ...estado, preferencias: { ...estado.preferencias, taxas: [1, 2] as never } })));
   });
 
   it("nega 16 presets e 31 tipos", async () => {
